@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PCI DSS v4.0.1 — PAN Cracking Time &amp; Keyed Hash Simulator</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --text: #e5e7eb;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-2: #34d399;
+      --warn: #f59e0b;
+      --danger: #f87171;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: ui-sans-serif, system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding: 24px;
+    }
+    .wrap { max-width: 1120px; margin: 0 auto; }
+    h1 { margin: 0 0 6px; font-size: 1.65rem; }
+    .sub { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 14px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+    }
+    label {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      font-size: 0.85rem;
+      color: var(--muted);
+    }
+    input, select {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 10px;
+      font-size: 0.92rem;
+    }
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+      margin-bottom: 18px;
+    }
+    .kpi {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .kpi .k-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .kpi .k-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .kpi .k-note { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      margin-bottom: 18px;
+      overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      vertical-align: top;
+    }
+    th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      font-weight: 600;
+    }
+    .b-danger { background: rgba(248, 113, 113, 0.16); color: var(--danger); }
+    .b-warn { background: rgba(245, 158, 11, 0.16); color: var(--warn); }
+    .b-ok { background: rgba(52, 211, 153, 0.16); color: var(--accent-2); }
+    .steps { margin: 0; padding-left: 20px; }
+    .steps li { margin-bottom: 8px; }
+    code {
+      background: var(--panel-2);
+      padding: 2px 6px;
+      border-radius: 6px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.86em;
+    }
+    .foot { color: var(--muted); font-size: 0.82rem; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>PAN Cracking Time &amp; Keyed Hash Simulator</h1>
+    <p class="sub">
+      Illustrative GitHub Pages widget comparing unkeyed PAN hashing vs. keyed cryptographic hashing (PCI DSS v4.0.1 Req. 3.5.1.1).
+      Uses synthetic sample PAN <code>5555123456780004</code> and configurable hardware/cost parameters.
+    </p>
+
+    <div class="grid">
+      <label>
+        Hardware Profile (Throughput)
+        <select id="profile">
+          <option value="250e9|142.42|8">AWS p6-b300.48xlarge (8× B300, est. 250 GH/s)</option>
+          <option value="132.8e9|98.32|8">AWS p5.48xlarge (8× H100 SXM, ~132.8 GH/s)</option>
+          <option value="2000e9|1139.36|64">8-Node B300 Cluster (2 TH/s, est.)</option>
+          <option value="custom|142.42|8">Custom Throughput</option>
+        </select>
+      </label>
+      <label>
+        Aggregate Hash Rate (H/s)
+        <input id="hashRate" type="number" step="1e9" value="250000000000" />
+      </label>
+      <label>
+        Hourly Instance Cost (USD/hr)
+        <input id="hourlyCost" type="number" step="0.01" value="142.42" />
+      </label>
+      <label>
+        Node Count (Cluster Multiplier)
+        <input id="nodeCount" type="number" min="1" max="10000" value="1" />
+      </label>
+      <label>
+        Keyed Hash Key Length (bits)
+        <select id="keyBits">
+          <option value="128">128-bit key (2^128)</option>
+          <option value="192">192-bit key (2^192)</option>
+          <option value="256" selected>256-bit key (2^256)</option>
+        </select>
+      </label>
+      <label>
+        HMAC Overhead Factor
+        <select id="hmacFactor">
+          <option value="1.0">1.0× (midstate precomputed)</option>
+          <option value="0.5" selected>0.5× (2× SHA-256 work)</option>
+          <option value="0.25">0.25× (conservative)</option>
+        </select>
+      </label>
+      <label>
+        Success Target
+        <select id="targetMode">
+          <option value="1.0" selected>Exhaustive (100% of space)</option>
+          <option value="0.5">Median / Expected (50% of space)</option>
+        </select>
+      </label>
+      <label>
+        PAN Length / Known BIN
+        <select id="binMode">
+          <option value="1e15" selected>16-digit PAN + Luhn (10^15)</option>
+          <option value="1e16">16-digit numeric, no Luhn (10^16)</option>
+          <option value="1e9">Known 6-digit BIN + Luhn (10^9)</option>
+          <option value="1e7">Known 8-digit BIN + Luhn (10^7)</option>
+        </select>
+      </label>
+    </div>
+
+    <div class="kpi-row" id="kpis"></div>
+
+    <div class="panel">
+      <table>
+        <thead>
+          <tr>
+            <th>Scenario</th>
+            <th>Keyspace (log10)</th>
+            <th>Effective Rate</th>
+            <th>Estimated Time</th>
+            <th>Estimated Cost (USD)</th>
+            <th>Risk</th>
+          </tr>
+        </thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="panel">
+      <h2 style="margin:0 0 10px; font-size:1.1rem;">Step-by-Step Model Breakdown</h2>
+      <ol class="steps" id="stepsList"></ol>
+    </div>
+
+    <p class="foot">
+      Notes: B300 throughput is an order-of-magnitude estimate; H100 SXM reflects ~16.6 GH/s per GPU on SHA-256.
+      Real-world compromises most often target key storage, IAM/HSM access, or reuse rather than brute force.
+    </p>
+  </div>
+
+  <script>
+    const els = {
+      profile: document.getElementById("profile"),
+      hashRate: document.getElementById("hashRate"),
+      hourlyCost: document.getElementById("hourlyCost"),
+      nodeCount: document.getElementById("nodeCount"),
+      keyBits: document.getElementById("keyBits"),
+      hmacFactor: document.getElementById("hmacFactor"),
+      targetMode: document.getElementById("targetMode"),
+      binMode: document.getElementById("binMode"),
+      kpis: document.getElementById("kpis"),
+      resultsBody: document.getElementById("resultsBody"),
+      stepsList: document.getElementById("stepsList")
+    };
+
+    function formatDuration(seconds) {
+      if (!isFinite(seconds) || seconds <= 0) return "< 0.001 s";
+      if (seconds < 1) return `${seconds.toFixed(4)} s`;
+      if (seconds < 3600) return `${(seconds / 60).toFixed(2)} min`;
+      if (seconds < 86400 * 365.25) return `${(seconds / 3600).toFixed(2)} hrs`;
+      const years = seconds / (86400 * 365.25);
+      if (years < 1e6) return `${years.toLocaleString(undefined, { maximumFractionDigits: 1 })} yrs`;
+      return `${years.toExponential(2)} yrs`;
+    }
+
+    function formatCost(usd) {
+      if (!isFinite(usd)) return "N/A";
+      if (usd < 0.01) return "< $0.01";
+      if (usd < 1e9) return `$${usd.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+      return `$${usd.toExponential(2)}`;
+    }
+
+    function formatRate(hps) {
+      if (hps >= 1e12) return `${(hps / 1e12).toFixed(2)} TH/s`;
+      if (hps >= 1e9) return `${(hps / 1e9).toFixed(2)} GH/s`;
+      return `${(hps / 1e6).toFixed(2)} MH/s`;
+    }
+
+    function render() {
+      const baseRate = Math.max(1, Number(els.hashRate.value) || 1);
+      const nodes = Math.max(1, Number(els.nodeCount.value) || 1);
+      const rate = baseRate * nodes;
+      const costPerHour = Math.max(0, Number(els.hourlyCost.value) || 0) * nodes;
+      const keyBits = Number(els.keyBits.value);
+      const hmacFactor = Number(els.hmacFactor.value);
+      const targetMult = Number(els.targetMode.value);
+      const panSpace = Number(els.binMode.value);
+
+      // Compute log10 spaces to avoid JS float overflow for 2^256
+      const log10Pan = Math.log10(panSpace) + Math.log10(targetMult);
+      const log10Key = keyBits * Math.log10(2) + Math.log10(targetMult);
+
+      const scenarios = [
+        {
+          name: "Unkeyed SHA-256 (Selected PAN Mode)",
+          log10Space: log10Pan,
+          effRate: rate,
+          badge: log10Pan <= 12 ? ["Critical", "b-danger"] : ["High", "b-warn"]
+        },
+        {
+          name: "Unkeyed SHA-256 (Known 6-digit BIN + Luhn)",
+          log10Space: 9 + Math.log10(targetMult),
+          effRate: rate,
+          badge: ["Critical", "b-danger"]
+        },
+        {
+          name: `Keyed HMAC-SHA-256 (${keyBits}-bit key)`,
+          log10Space: log10Key,
+          effRate: rate * hmacFactor,
+          badge: ["Infeasible", "b-ok"]
+        }
+      ];
+
+      const rows = scenarios.map((s) => {
+        const log10Sec = s.log10Space - Math.log10(s.effRate);
+        const seconds = log10Sec > 300 ? Infinity : Math.pow(10, log10Sec);
+        const hours = log10Sec > 300 ? Infinity : seconds / 3600;
+        const usd = isFinite(hours) ? hours * costPerHour : Infinity;
+        return { ...s, log10Sec, seconds, usd };
+      });
+
+      const unkeyed = rows[0];
+      const keyed = rows[2];
+
+      els.kpis.innerHTML = `
+        <div class="kpi">
+          <div class="k-label">Total Cluster Rate</div>
+          <div class="k-val">${formatRate(rate)}</div>
+          <div class="k-note">${nodes} node(s) @ $${(costPerHour).toFixed(2)}/hr</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Unkeyed PAN Time</div>
+          <div class="k-val">${formatDuration(unkeyed.seconds)}</div>
+          <div class="k-note">Est. cost: ${formatCost(unkeyed.usd)}</div>
+        </div>
+        <div class="kpi">
+          <div class="k-label">Keyed (${keyBits}-bit) Time</div>
+          <div class="k-val">${formatDuration(keyed.seconds)}</div>
+          <div class="k-note">Factor: ~10^${(keyed.log10Sec - unkeyed.log10Sec).toFixed(1)}× slower</div>
+        </div>
+      `;
+
+      els.resultsBody.innerHTML = rows.map((r) => `
+        <tr>
+          <td><strong>${r.name}</strong></td>
+          <td>10^${r.log10Space.toFixed(2)}</td>
+          <td>${formatRate(r.effRate)}</td>
+          <td>${formatDuration(r.seconds)}</td>
+          <td>${formatCost(r.usd)}</td>
+          <td><span class="badge ${r.badge[1]}">${r.badge[0]}</span></td>
+        </tr>
+      `).join("");
+
+      els.stepsList.innerHTML = `
+        <li><strong>Step 1 — Search space:</strong> Unkeyed PAN uses <code>10^${Math.log10(panSpace).toFixed(0)}</code> candidates; keyed HMAC targets a <code>${keyBits}-bit</code> key (<code>2^${keyBits} ≈ 10^${(keyBits * Math.log10(2)).toFixed(1)}</code>).</li>
+        <li><strong>Step 2 — Target factor:</strong> Applied <code>${targetMult === 1 ? "100% exhaustive" : "50% expected/median"}</code> multiplier.</li>
+        <li><strong>Step 3 — Effective throughput:</strong> Multiplied <code>${formatRate(baseRate)}</code> × <code>${nodes}</code> node(s), with HMAC overhead factor <code>${hmacFactor}×</code>.</li>
+        <li><strong>Step 4 — Time &amp; cost:</strong> Computed <code>t = N / R</code> in log10 space to prevent IEEE-754 overflow, then multiplied hours by <code>$${costPerHour.toFixed(2)}/hr</code>.</li>
+      `;
+    }
+
+    els.profile.addEventListener("change", () => {
+      const [rate, cost, nodes] = els.profile.value.split("|");
+      if (rate !== "custom") {
+        els.hashRate.value = rate;
+        els.hourlyCost.value = cost;
+        els.nodeCount.value = nodes;
+      }
+      render();
+    });
+
+    [els.hashRate, els.hourlyCost, els.nodeCount, els.keyBits, els.hmacFactor, els.targetMode, els.binMode]
+      .forEach((el) => el.addEventListener("input", render));
+
+    render();
+  </script>
+</body>
+</html>
