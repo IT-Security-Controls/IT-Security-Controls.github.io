@@ -16,6 +16,7 @@
     --accent-soft: rgba(79,166,160,0.14);
     --estimate: #D9A441;
     --speculative: #BD6A3A;
+    --custom: #8B8FA8;
     --danger: #C3685F;
     --radius: 8px;
     --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
@@ -32,7 +33,7 @@
     line-height: 1.4;
     padding: env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
   }
-  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 40px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 24px 18px 40px; }
 
   h1 { font-size: 1.25rem; margin: 0 0 2px; }
   .sub { color: var(--muted); font-size: 0.8rem; margin: 0 0 18px; }
@@ -69,6 +70,7 @@
   .row:last-child { margin-bottom: 0; }
   .row.inline { display: flex; gap: 8px; align-items: flex-end; }
   .row.inline > div { flex: 1; }
+  .row.inline > div.shrink { flex: 0 0 auto; }
 
   .chip {
     font-family: var(--mono);
@@ -90,9 +92,11 @@
     background: var(--panel-2);
     cursor: pointer;
     user-select: none;
+    white-space: nowrap;
   }
   .pill input { position: absolute; opacity: 0; pointer-events: none; }
   .pill.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+  .pill.danger-selected { border-color: var(--danger); background: rgba(195,104,95,0.14); color: var(--danger); }
 
   .note {
     font-size: 0.74rem;
@@ -109,7 +113,6 @@
     margin-top: 8px;
     word-break: break-all;
   }
-  .preview span { color: var(--text); }
 
   .hw-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
   .hw-head .links { font-size: 0.74rem; }
@@ -144,13 +147,10 @@
   .badge.measured { color: var(--accent); border-color: var(--accent); }
   .badge.estimated { color: var(--estimate); border-color: var(--estimate); }
   .badge.speculative { color: var(--speculative); border-color: var(--speculative); }
+  .badge.custom { color: var(--custom); border-color: var(--custom); }
 
-  table {
-    width: 100%;
-    border-collapse: collapse;
-    margin-top: 16px;
-    font-size: 0.82rem;
-  }
+  .table-scroll { overflow-x: auto; margin-top: 16px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 760px; }
   caption { text-align: left; color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; }
   thead th {
     text-align: left;
@@ -159,15 +159,18 @@
     font-size: 0.72rem;
     padding: 6px 10px;
     border-bottom: 1px solid var(--border);
+    white-space: nowrap;
   }
   tbody td {
     padding: 7px 10px;
     border-bottom: 1px solid var(--border);
     font-family: var(--mono);
+    white-space: nowrap;
   }
-  tbody td:first-child { font-family: var(--sans); }
+  tbody td:first-child { font-family: var(--sans); white-space: normal; }
   tbody tr:last-child td { border-bottom: none; }
   td.avg { color: var(--accent); }
+  td.dash { color: var(--muted); }
 
   details { margin-top: 18px; font-size: 0.78rem; color: var(--muted); }
   details summary { cursor: pointer; color: var(--text); }
@@ -201,13 +204,25 @@
             <label class="pill" data-mode="salted"><input type="radio" name="mode" value="salted">Salted hash</label>
             <label class="pill" data-mode="keyed"><input type="radio" name="mode" value="keyed">Keyed hash</label>
           </div>
+
           <div class="row inline" id="saltRow" style="display:none; margin-top:8px;">
             <div><label for="salt">Salt</label><input type="text" id="salt" value="a1f9c3"></div>
           </div>
+
           <div class="row inline" id="keyRow" style="display:none; margin-top:8px;">
             <div><label for="hmacKey">Secret key (preview only)</label><input type="text" id="hmacKey" value="demo-secret-key"></div>
+            <div class="shrink">
+              <label>&nbsp;</label>
+              <label class="pill selected" id="compromisedWrap">
+                <input type="checkbox" id="keyCompromised" checked>
+                <span id="compromisedLabel">Key compromised?: Yes</span>
+              </label>
+            </div>
           </div>
-          <div class="note" id="keyedNote">Assumes the key has also leaked — if it hasn't, this cannot be brute-forced at all.</div>
+          <div class="row inline" id="keyBitsRow" style="display:none; margin-top:8px;">
+            <div><label for="keyBits">Key length (bits, assumed random)</label><input type="text" id="keyBits" value="256" inputmode="numeric"></div>
+          </div>
+          <div class="note" id="keyedNote"></div>
         </div>
 
         <div class="row inline">
@@ -234,6 +249,20 @@
 
         <div class="preview"><span id="previewValue">—</span></div>
       </div>
+
+      <div class="panel">
+        <label style="margin:0 0 8px;">Custom hardware</label>
+        <div class="row inline">
+          <div><label for="customName">Name</label><input type="text" id="customName" value="Custom cluster"></div>
+        </div>
+        <div class="row inline">
+          <div><label for="customRate">Single-node rate (H/s)</label><input type="text" id="customRate" value="1e9" inputmode="decimal"></div>
+          <div><label for="customNodes">Node count</label><input type="text" id="customNodes" value="1" inputmode="numeric"></div>
+        </div>
+        <div class="row inline">
+          <div><label for="customCost">Cost per node ($/hr)</label><input type="text" id="customCost" value="2.00" inputmode="decimal"></div>
+        </div>
+      </div>
     </div>
 
     <div class="col-right">
@@ -248,22 +277,29 @@
 
   </div>
 
-  <table id="resultsTable">
-    <caption id="tableCaption">—</caption>
-    <thead>
-      <tr><th>Hardware</th><th>Tier</th><th>Rate</th><th>Keyspace</th><th>Avg time</th><th>Max time</th></tr>
-    </thead>
-    <tbody id="resultsBody"></tbody>
-  </table>
+  <div class="table-scroll">
+    <table id="resultsTable">
+      <caption id="tableCaption">—</caption>
+      <thead>
+        <tr>
+          <th>Hardware</th><th>Tier</th><th>Rate</th><th>Nodes</th>
+          <th>$/hr</th><th>Avg time</th><th>Max time</th><th>Est. cost (avg)</th>
+        </tr>
+      </thead>
+      <tbody id="resultsBody"></tbody>
+    </table>
+  </div>
 
   <details>
     <summary>Methodology &amp; sources</summary>
     <ul>
-      <li>Luhn digit is a checksum of the other 15, cutting brute-force keyspace 10×.</li>
+      <li>Luhn digit is a checksum of the other 15, cutting brute-force keyspace 10×. Keyspace size is shown in the table caption above.</li>
       <li>Measured: hashcat SHA2-256 / HMAC-SHA256 benchmarks for RTX 4090, RTX 5090, AWS p5.48xlarge (8×H100).</li>
       <li>Estimated: home PC, dev workstation, AWS B200 — order-of-magnitude, not benchmarked.</li>
       <li>Speculative: AWS P7-VeraRubin UltraServer (72× Rubin, GA Dec 2026) — no public hash-cracking benchmark exists; AWS's FP4/AI compute multipliers don't map directly to integer SHA throughput.</li>
+      <li>Custom hardware: single-node rate is a SHA-256 baseline, scaled by node count, the algorithm multiplier, and the keyed-hash penalty — same model as the presets. Cost is a simple avg-time × $/hr product.</li>
       <li>Keyed-hash penalty (~5.1×) derived from RTX 5090 unkeyed:keyed HMAC-SHA256 ratio.</li>
+      <li>Key compromised = No: the table switches to brute-forcing the secret key itself (2^bits candidates), ignoring the PAN and the attacker-knowledge setting. Durations beyond the age of the universe (13.8 Gyr) are shown as a multiple of it, since raw exponents aren't meaningfully comparable.</li>
       <li>Salted hash: public salt doesn't slow a single targeted guess — it mainly defeats precomputed/rainbow-table attacks.</li>
     </ul>
   </details>
@@ -275,24 +311,23 @@
   "use strict";
 
   var PLATFORMS = [
-    { id: "home_cpu",   name: "Home PC (CPU only)",            rate: 2.5e8,   tier: "estimated",    checked: false },
-    { id: "dev_pc",     name: "Dev workstation (mid GPU)",     rate: 3.5e9,   tier: "estimated",    checked: false },
-    { id: "gamer_4090", name: "RTX 4090",                      rate: 2.214e10,tier: "measured",      checked: false },
-    { id: "gamer_5090", name: "RTX 5090",                      rate: 2.8353e10,tier: "measured",     checked: true  },
-    { id: "aws_h100x8", name: "AWS p5.48xlarge (8× H100)",     rate: 1.269e11,tier: "measured",      checked: true  },
-    { id: "aws_b200x8", name: "AWS p6-b200.48xlarge (8× B200)",rate: 2.5e11,  tier: "estimated",     checked: false },
-    { id: "aws_rubin",  name: "AWS P7-VeraRubin UltraServer",  rate: 2.28e12, tier: "speculative",   checked: true  }
+    { id: "home_cpu",   name: "Home PC (CPU only)",            rate: 2.5e8,    tier: "estimated",   checked: false },
+    { id: "dev_pc",     name: "Dev workstation (mid GPU)",     rate: 3.5e9,    tier: "estimated",   checked: false },
+    { id: "gamer_4090", name: "RTX 4090",                      rate: 2.214e10, tier: "measured",    checked: false },
+    { id: "gamer_5090", name: "RTX 5090",                      rate: 2.8353e10,tier: "measured",    checked: true  },
+    { id: "aws_h100x8", name: "AWS p5.48xlarge (8× H100)",     rate: 1.269e11, tier: "measured",    checked: true  },
+    { id: "aws_b200x8", name: "AWS p6-b200.48xlarge (8× B200)",rate: 2.5e11,   tier: "estimated",   checked: false },
+    { id: "aws_rubin",  name: "AWS P7-VeraRubin UltraServer",  rate: 2.28e12,  tier: "speculative", checked: true  },
+    { id: "custom",     name: "Custom hardware",               rate: null,     tier: "custom",      checked: true  }
   ];
 
-  var TIER_LABEL = { measured: "Measured", estimated: "Estimated", speculative: "Speculative" };
+  var TIER_LABEL = { measured: "Measured", estimated: "Estimated", speculative: "Speculative", custom: "Custom" };
 
   var ALGO_MULT = { md5: 6.5, sha1: 2.6, sha256: 1.0, sha384: 0.33, sha512: 0.33 };
   var KEYED_FACTOR = 0.195;
+  var AGE_UNIVERSE_YEARS = 13.8e9;
 
-  var KEYSPACE = {
-    full: 16, luhn: 15, bin: 10, bin_luhn: 9
-  };
-
+  var KEYSPACE = { full: 16, luhn: 15, bin: 10, bin_luhn: 9 };
   var SUBTLE_ALGO = { sha1: "SHA-1", sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
 
   var panInput = document.getElementById("pan");
@@ -300,9 +335,14 @@
   var modeGrid = document.getElementById("modeGrid");
   var saltRow = document.getElementById("saltRow");
   var keyRow = document.getElementById("keyRow");
+  var keyBitsRow = document.getElementById("keyBitsRow");
+  var keyBitsInput = document.getElementById("keyBits");
   var keyedNote = document.getElementById("keyedNote");
   var saltInput = document.getElementById("salt");
   var keyInput = document.getElementById("hmacKey");
+  var keyCompromised = document.getElementById("keyCompromised");
+  var compromisedWrap = document.getElementById("compromisedWrap");
+  var compromisedLabel = document.getElementById("compromisedLabel");
   var algoSelect = document.getElementById("algo");
   var keyspaceSelect = document.getElementById("keyspace");
   var hwGrid = document.getElementById("hwGrid");
@@ -311,6 +351,10 @@
   var tableCaption = document.getElementById("tableCaption");
   var selectAll = document.getElementById("selectAll");
   var selectNone = document.getElementById("selectNone");
+  var customName = document.getElementById("customName");
+  var customRate = document.getElementById("customRate");
+  var customNodes = document.getElementById("customNodes");
+  var customCost = document.getElementById("customCost");
 
   PLATFORMS.forEach(function (p) {
     var item = document.createElement("label");
@@ -339,8 +383,15 @@
     return sum % 10 === 0;
   }
 
+  function sciHuman(x) {
+    var s = x.toExponential(2);
+    var parts = s.split("e");
+    var exp = parseInt(parts[1], 10);
+    return parts[0] + " × 10^" + exp;
+  }
+
   function fmtDuration(s) {
-    if (!isFinite(s)) return "—";
+    if (!isFinite(s) || s < 0) return "—";
     if (s < 0.001) return "instant";
     if (s < 1) return (s * 1000).toFixed(0) + " ms";
     if (s < 60) return s.toFixed(1) + " s";
@@ -348,12 +399,14 @@
     if (s < 86400) return (s / 3600).toFixed(1) + " h";
     var years = s / 31557600;
     if (s < 31557600) return (s / 86400).toFixed(1) + " d";
-    if (years < 1000) return years.toFixed(1) + " yr";
     if (years < 1e6) return Math.round(years).toLocaleString() + " yr";
-    return years.toExponential(2) + " yr";
+    if (years < AGE_UNIVERSE_YEARS) return sciHuman(years) + " yr";
+    var multiple = years / AGE_UNIVERSE_YEARS;
+    return "~" + sciHuman(multiple) + " × age of the universe";
   }
 
   function fmtRate(hps) {
+    if (!isFinite(hps) || hps <= 0) return "—";
     var u = [["H/s",1],["KH/s",1e3],["MH/s",1e6],["GH/s",1e9],["TH/s",1e12]];
     var c = u[0];
     for (var i = 0; i < u.length; i++) if (hps >= u[i][1]) c = u[i];
@@ -361,8 +414,14 @@
   }
 
   function fmtKeyspace(n) {
-    if (n >= 1e15) return n.toExponential(0).replace("+", "");
+    if (n >= 1e6) return sciHuman(n);
     return Math.round(n).toLocaleString();
+  }
+
+  function fmtMoney(n) {
+    if (n === null || !isFinite(n)) return "—";
+    if (n >= 1e6) return "$" + sciHuman(n);
+    return "$" + n.toLocaleString(undefined, { maximumFractionDigits: 2 });
   }
 
   function hexFromBuffer(buf) {
@@ -407,12 +466,27 @@
     });
     saltRow.style.display = mode === "salted" ? "flex" : "none";
     keyRow.style.display = mode === "keyed" ? "flex" : "none";
-    keyedNote.classList.toggle("show", mode === "keyed");
+
+    var compromised = keyCompromised.checked;
+    compromisedLabel.textContent = "Key compromised?: " + (compromised ? "Yes" : "No");
+    compromisedWrap.classList.toggle("selected", compromised);
+    compromisedWrap.classList.toggle("danger-selected", !compromised);
+
+    var bruteForcingKey = mode === "keyed" && !compromised;
+    keyBitsRow.style.display = bruteForcingKey ? "flex" : "none";
+    keyspaceSelect.disabled = mode === "plaintext" || bruteForcingKey;
     algoSelect.disabled = mode === "plaintext";
-    keyspaceSelect.disabled = mode === "plaintext";
+
+    if (mode === "keyed") {
+      keyedNote.classList.add("show");
+      keyedNote.textContent = compromised
+        ? "Assumes the key has also leaked — table reflects brute-forcing the PAN only."
+        : "Key assumed secret — table reflects brute-forcing the key itself, not the PAN. Attacker-knowledge setting above is ignored.";
+    } else {
+      keyedNote.classList.remove("show");
+    }
 
     updatePreview();
-
     resultsBody.innerHTML = "";
 
     if (mode === "plaintext") {
@@ -420,35 +494,61 @@
       return;
     }
 
-    var freeDigits = KEYSPACE[keyspaceSelect.value];
-    var keyspace = Math.pow(10, freeDigits);
     var algo = algoSelect.value;
+    var keyspace;
 
-    tableCaption.textContent =
-      algo.toUpperCase() + ", " + currentMode() + " mode, " + fmtKeyspace(keyspace) + " candidates";
+    if (bruteForcingKey) {
+      var bits = parseInt(keyBitsInput.value, 10) || 256;
+      keyspace = Math.pow(2, bits);
+      tableCaption.textContent =
+        algo.toUpperCase() + ", keyed mode — brute-forcing the " + bits +
+        "-bit secret key itself, keyspace 2^" + bits + " ≈ " + fmtKeyspace(keyspace);
+    } else {
+      var freeDigits = KEYSPACE[keyspaceSelect.value];
+      keyspace = Math.pow(10, freeDigits);
+      tableCaption.textContent =
+        algo.toUpperCase() + ", " + mode + " mode, keyspace " + fmtKeyspace(keyspace) + " candidates";
+    }
 
     var checked = hwGrid.querySelectorAll('input[type="checkbox"]:checked');
     Array.prototype.forEach.call(checked, function (cb) {
-      var p = PLATFORMS.filter(function (x) { return x.id === cb.getAttribute("data-id"); })[0];
-      var baseRate = p.rate * ALGO_MULT[algo];
-      var rate = mode === "keyed" ? baseRate * KEYED_FACTOR : baseRate;
+      var id = cb.getAttribute("data-id");
+      var p = PLATFORMS.filter(function (x) { return x.id === id; })[0];
+
+      var name = p.name, nodes = 1, baseRate, costPerHr = null;
+
+      if (id === "custom") {
+        name = customName.value.trim() || "Custom hardware";
+        baseRate = parseFloat(customRate.value) || 0;
+        nodes = parseInt(customNodes.value, 10) || 1;
+        var costPerNode = parseFloat(customCost.value) || 0;
+        costPerHr = costPerNode * nodes;
+      } else {
+        baseRate = p.rate;
+      }
+
+      var totalBase = baseRate * nodes;
+      var rate = totalBase * ALGO_MULT[algo] * (mode === "keyed" ? KEYED_FACTOR : 1);
       var avg = (keyspace / 2) / rate;
       var max = keyspace / rate;
+      var estCost = costPerHr !== null ? (avg / 3600) * costPerHr : null;
 
       var tr = document.createElement("tr");
       tr.innerHTML =
-        "<td>" + p.name + "</td>" +
+        "<td>" + name + "</td>" +
         '<td><span class="badge ' + p.tier + '">' + TIER_LABEL[p.tier] + "</span></td>" +
         "<td>" + fmtRate(rate) + "</td>" +
-        "<td>" + fmtKeyspace(keyspace) + "</td>" +
+        "<td>" + nodes + "</td>" +
+        "<td" + (costPerHr === null ? ' class="dash"' : "") + ">" + fmtMoney(costPerHr) + "</td>" +
         '<td class="avg">' + fmtDuration(avg) + "</td>" +
-        "<td>" + fmtDuration(max) + "</td>";
+        "<td>" + fmtDuration(max) + "</td>" +
+        "<td" + (estCost === null ? ' class="dash"' : "") + ">" + fmtMoney(estCost) + "</td>";
       resultsBody.appendChild(tr);
     });
 
     if (!checked.length) {
       var tr = document.createElement("tr");
-      tr.innerHTML = '<td colspan="6" style="color:var(--muted);">No hardware selected.</td>';
+      tr.innerHTML = '<td colspan="8" style="color:var(--muted);">No hardware selected.</td>';
       resultsBody.appendChild(tr);
     }
   }
@@ -456,8 +556,14 @@
   panInput.addEventListener("input", render);
   saltInput.addEventListener("input", render);
   keyInput.addEventListener("input", render);
+  keyCompromised.addEventListener("change", render);
+  keyBitsInput.addEventListener("input", render);
   algoSelect.addEventListener("change", render);
   keyspaceSelect.addEventListener("change", render);
+  customName.addEventListener("input", render);
+  customRate.addEventListener("input", render);
+  customNodes.addEventListener("input", render);
+  customCost.addEventListener("input", render);
   Array.prototype.forEach.call(modeGrid.querySelectorAll('input[name="mode"]'), function (r) {
     r.addEventListener("change", render);
   });
