@@ -26,7 +26,7 @@
       line-height: 1.5;
       padding: 24px;
     }
-    .wrap { max-width: 1120px; margin: 0 auto; }
+    .wrap { max-width: 1140px; margin: 0 auto; }
     h1 { margin: 0 0 6px; font-size: 1.65rem; }
     .sub { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
     .grid {
@@ -56,7 +56,7 @@
     }
     .kpi-row {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
       gap: 12px;
       margin-bottom: 18px;
     }
@@ -67,8 +67,8 @@
       padding: 14px;
     }
     .kpi .k-label { font-size: 0.78rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
-    .kpi .k-val { font-size: 1.25rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
-    .kpi .k-note { font-size: 0.8rem; color: var(--muted); margin-top: 3px; }
+    .kpi .k-val { font-size: 1.2rem; font-weight: 700; margin-top: 4px; color: var(--accent); }
+    .kpi .k-note { font-size: 0.8rem; color: var(--muted); margin-top: 4px; }
     .panel {
       background: var(--panel);
       border: 1px solid var(--border);
@@ -80,11 +80,12 @@
     table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
     th, td {
       text-align: left;
-      padding: 10px 12px;
+      padding: 11px 12px;
       border-bottom: 1px solid var(--border);
       vertical-align: top;
     }
     th { color: var(--muted); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.04em; }
+    .sub-context { display: block; font-size: 0.78rem; color: var(--muted); margin-top: 2px; }
     .badge {
       display: inline-block;
       padding: 2px 8px;
@@ -112,25 +113,28 @@
     <h1>PAN Cracking Time &amp; Keyed Hash Simulator</h1>
     <p class="sub">
       Illustrative GitHub Pages widget comparing unkeyed PAN hashing vs. keyed cryptographic hashing (PCI DSS v4.0.1 Req. 3.5.1.1).
-      Uses synthetic sample PAN <code>5555123456780004</code> and configurable hardware/cost parameters.
+      Uses synthetic Luhn-valid sample PAN <code>5555123456780004</code> and configurable hardware/cost parameters.
     </p>
 
     <div class="grid">
       <label>
-        Hardware Profile (Throughput)
+        Hardware Profile (SHA-256 Throughput)
         <select id="profile">
-          <option value="250e9|142.42|8">AWS p6-b300.48xlarge (8× B300, est. 250 GH/s)</option>
-          <option value="132.8e9|98.32|8">AWS p5.48xlarge (8× H100 SXM, ~132.8 GH/s)</option>
-          <option value="2000e9|1139.36|64">8-Node B300 Cluster (2 TH/s, est.)</option>
-          <option value="custom|142.42|8">Custom Throughput</option>
+          <option value="50e6|0.05|1">Average Home PC / Laptop (CPU only, ~50 MH/s)</option>
+          <option value="1.5e9|0.12|1">Mid-Range Gaming PC (1× RTX 4060/4070 class, ~1.5 GH/s)</option>
+          <option value="22e9|0.25|1">High-End Gaming PC (1× RTX 4090/5090 class, ~22 GH/s)</option>
+          <option value="132.8e9|98.32|1">AWS p5.48xlarge (8× H100 SXM, ~132.8 GH/s)</option>
+          <option value="250e9|142.42|1" selected>AWS p6-b300.48xlarge (8× B300, est. 250 GH/s)</option>
+          <option value="250e9|142.42|8">8-Node AWS B300 Cluster (est. 2 TH/s)</option>
+          <option value="custom|142.42|1">Custom Throughput</option>
         </select>
       </label>
       <label>
-        Aggregate Hash Rate (H/s)
-        <input id="hashRate" type="number" step="1e9" value="250000000000" />
+        Single-Node Hash Rate (H/s)
+        <input id="hashRate" type="number" step="1e6" value="250000000000" />
       </label>
       <label>
-        Hourly Instance Cost (USD/hr)
+        Hourly Cost per Node (USD/hr, elec. or cloud)
         <input id="hourlyCost" type="number" step="0.01" value="142.42" />
       </label>
       <label>
@@ -178,9 +182,9 @@
         <thead>
           <tr>
             <th>Scenario</th>
-            <th>Keyspace (log10)</th>
+            <th>Search Space</th>
             <th>Effective Rate</th>
-            <th>Estimated Time</th>
+            <th>Estimated Time &amp; Context</th>
             <th>Estimated Cost (USD)</th>
             <th>Risk</th>
           </tr>
@@ -195,8 +199,8 @@
     </div>
 
     <p class="foot">
-      Notes: B300 throughput is an order-of-magnitude estimate; H100 SXM reflects ~16.6 GH/s per GPU on SHA-256.
-      Real-world compromises most often target key storage, IAM/HSM access, or reuse rather than brute force.
+      Notes: Home/gaming PC figures are illustrative estimates including typical electricity (~$0.05–$0.25/hr); cloud rates reflect on-demand AWS GPU nodes.
+      Real-world compromises typically target weak key storage, IAM/HSM access, or key reuse rather than brute-forcing a 256-bit key.
     </p>
   </div>
 
@@ -215,21 +219,54 @@
       stepsList: document.getElementById("stepsList")
     };
 
-    function formatDuration(seconds) {
-      if (!isFinite(seconds) || seconds <= 0) return "< 0.001 s";
-      if (seconds < 1) return `${seconds.toFixed(4)} s`;
-      if (seconds < 3600) return `${(seconds / 60).toFixed(2)} min`;
-      if (seconds < 86400 * 365.25) return `${(seconds / 3600).toFixed(2)} hrs`;
-      const years = seconds / (86400 * 365.25);
-      if (years < 1e6) return `${years.toLocaleString(undefined, { maximumFractionDigits: 1 })} yrs`;
-      return `${years.toExponential(2)} yrs`;
+    const LOG10_SEC_PER_YEAR = Math.log10(365.25 * 24 * 3600);
+    const AGE_OF_UNIVERSE_YRS = 1.38e10; // ~13.8 billion years
+    const LOG10_UNIVERSE = Math.log10(AGE_OF_UNIVERSE_YRS);
+
+    function formatHumanDuration(log10Sec) {
+      if (log10Sec < -3) return { main: "< 0.001 seconds", context: "Instantaneous" };
+      if (log10Sec < 0) return { main: `${Math.pow(10, log10Sec).toFixed(3)} seconds`, context: "Under a second" };
+      if (log10Sec < Math.log10(60)) return { main: `${Math.pow(10, log10Sec).toFixed(1)} seconds`, context: "Under a minute" };
+      if (log10Sec < Math.log10(3600)) return { main: `${(Math.pow(10, log10Sec) / 60).toFixed(1)} minutes`, context: "Coffee break" };
+      if (log10Sec < Math.log10(86400)) return { main: `${(Math.pow(10, log10Sec) / 3600).toFixed(1)} hours`, context: "Same day" };
+      if (log10Sec < LOG10_SEC_PER_YEAR) return { main: `${(Math.pow(10, log10Sec) / 86400).toFixed(1)} days`, context: "Practical offline attack" };
+
+      const log10Yrs = log10Sec - LOG10_SEC_PER_YEAR;
+      if (log10Yrs < 3) return { main: `${Math.pow(10, log10Yrs).toFixed(1)} years`, context: "Within centuries" };
+      if (log10Yrs < 6) return { main: `${(Math.pow(10, log10Yrs) / 1e3).toFixed(1)} thousand years`, context: "Longer than recorded history" };
+      if (log10Yrs < 9) return { main: `${(Math.pow(10, log10Yrs) / 1e6).toFixed(1)} million years`, context: "Geological timescale" };
+      if (log10Yrs < 12) return { main: `${(Math.pow(10, log10Yrs) / 1e9).toFixed(1)} billion years`, context: "Age of Earth (~4.5 billion yrs)" };
+      if (log10Yrs < 15) return { main: `${(Math.pow(10, log10Yrs) / 1e12).toFixed(1)} trillion years`, context: "Dozens of times the age of the Universe" };
+      if (log10Yrs < 18) return { main: `${(Math.pow(10, log10Yrs) / 1e15).toFixed(1)} quadrillion years`, context: "Far beyond star formation era" };
+
+      const digits = Math.floor(log10Yrs) + 1;
+      const uniMultDigits = Math.floor(log10Yrs - LOG10_UNIVERSE) + 1;
+      return {
+        main: `~${digits}-digit number of years`,
+        context: `≈ 1 followed by ${uniMultDigits - 1} zeros × age of the Universe`
+      };
     }
 
-    function formatCost(usd) {
-      if (!isFinite(usd)) return "N/A";
-      if (usd < 0.01) return "< $0.01";
-      if (usd < 1e9) return `$${usd.toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
-      return `$${usd.toExponential(2)}`;
+    function formatHumanSpace(log10N) {
+      if (log10N < 3) return Math.round(Math.pow(10, log10N)).toLocaleString();
+      if (log10N < 6) return `${(Math.pow(10, log10N) / 1e3).toFixed(0)} thousand`;
+      if (log10N < 9) return `${(Math.pow(10, log10N) / 1e6).toFixed(0)} million`;
+      if (log10N < 12) return `${(Math.pow(10, log10N) / 1e9).toFixed(0)} billion`;
+      if (log10N < 15) return `${(Math.pow(10, log10N) / 1e12).toFixed(0)} trillion`;
+      if (log10N < 18) return `${(Math.pow(10, log10N) / 1e15).toFixed(0)} quadrillion`;
+      const digits = Math.floor(log10N) + 1;
+      return `~${digits}-digit number (10^${log10N.toFixed(0)})`;
+    }
+
+    function formatCost(log10Sec, costPerHour) {
+      if (costPerHour <= 0) return "$0.00";
+      const log10Usd = log10Sec - Math.log10(3600) + Math.log10(costPerHour);
+      if (log10Usd < -2) return "< $0.01";
+      if (log10Usd < 6) return `$${Math.pow(10, log10Usd).toLocaleString(undefined, { maximumFractionDigits: 2 })}`;
+      if (log10Usd < 9) return `$${(Math.pow(10, log10Usd) / 1e6).toFixed(1)} million`;
+      if (log10Usd < 12) return `$${(Math.pow(10, log10Usd) / 1e9).toFixed(1)} billion`;
+      if (log10Usd < 15) return `$${(Math.pow(10, log10Usd) / 1e12).toFixed(1)} trillion`;
+      return "Beyond global GDP (astronomical)";
     }
 
     function formatRate(hps) {
@@ -248,7 +285,6 @@
       const targetMult = Number(els.targetMode.value);
       const panSpace = Number(els.binMode.value);
 
-      // Compute log10 spaces to avoid JS float overflow for 2^256
       const log10Pan = Math.log10(panSpace) + Math.log10(targetMult);
       const log10Key = keyBits * Math.log10(2) + Math.log10(targetMult);
 
@@ -275,49 +311,52 @@
 
       const rows = scenarios.map((s) => {
         const log10Sec = s.log10Space - Math.log10(s.effRate);
-        const seconds = log10Sec > 300 ? Infinity : Math.pow(10, log10Sec);
-        const hours = log10Sec > 300 ? Infinity : seconds / 3600;
-        const usd = isFinite(hours) ? hours * costPerHour : Infinity;
-        return { ...s, log10Sec, seconds, usd };
+        return {
+          ...s,
+          log10Sec,
+          dur: formatHumanDuration(log10Sec),
+          cost: formatCost(log10Sec, costPerHour)
+        };
       });
 
       const unkeyed = rows[0];
       const keyed = rows[2];
+      const diffOrders = Math.round(keyed.log10Sec - unkeyed.log10Sec);
 
       els.kpis.innerHTML = `
         <div class="kpi">
-          <div class="k-label">Total Cluster Rate</div>
+          <div class="k-label">Total Hash Rate</div>
           <div class="k-val">${formatRate(rate)}</div>
-          <div class="k-note">${nodes} node(s) @ $${(costPerHour).toFixed(2)}/hr</div>
+          <div class="k-note">${nodes} node(s) @ $${costPerHour.toFixed(2)}/hr</div>
         </div>
         <div class="kpi">
           <div class="k-label">Unkeyed PAN Time</div>
-          <div class="k-val">${formatDuration(unkeyed.seconds)}</div>
-          <div class="k-note">Est. cost: ${formatCost(unkeyed.usd)}</div>
+          <div class="k-val">${unkeyed.dur.main}</div>
+          <div class="k-note">${unkeyed.dur.context} · Est. ${unkeyed.cost}</div>
         </div>
         <div class="kpi">
           <div class="k-label">Keyed (${keyBits}-bit) Time</div>
-          <div class="k-val">${formatDuration(keyed.seconds)}</div>
-          <div class="k-note">Factor: ~10^${(keyed.log10Sec - unkeyed.log10Sec).toFixed(1)}× slower</div>
+          <div class="k-val">${keyed.dur.main}</div>
+          <div class="k-note">~${diffOrders} orders of magnitude slower</div>
         </div>
       `;
 
       els.resultsBody.innerHTML = rows.map((r) => `
         <tr>
           <td><strong>${r.name}</strong></td>
-          <td>10^${r.log10Space.toFixed(2)}</td>
+          <td>${formatHumanSpace(r.log10Space)}</td>
           <td>${formatRate(r.effRate)}</td>
-          <td>${formatDuration(r.seconds)}</td>
-          <td>${formatCost(r.usd)}</td>
+          <td><strong>${r.dur.main}</strong><span class="sub-context">${r.dur.context}</span></td>
+          <td>${r.cost}</td>
           <td><span class="badge ${r.badge[1]}">${r.badge[0]}</span></td>
         </tr>
       `).join("");
 
       els.stepsList.innerHTML = `
-        <li><strong>Step 1 — Search space:</strong> Unkeyed PAN uses <code>10^${Math.log10(panSpace).toFixed(0)}</code> candidates; keyed HMAC targets a <code>${keyBits}-bit</code> key (<code>2^${keyBits} ≈ 10^${(keyBits * Math.log10(2)).toFixed(1)}</code>).</li>
+        <li><strong>Step 1 — Search space:</strong> Unkeyed PAN checks <code>${formatHumanSpace(log10Pan)}</code> combinations; keyed HMAC forces guessing a <code>${keyBits}-bit</code> key (<code>${formatHumanSpace(log10Key)}</code> possibilities).</li>
         <li><strong>Step 2 — Target factor:</strong> Applied <code>${targetMult === 1 ? "100% exhaustive" : "50% expected/median"}</code> multiplier.</li>
         <li><strong>Step 3 — Effective throughput:</strong> Multiplied <code>${formatRate(baseRate)}</code> × <code>${nodes}</code> node(s), with HMAC overhead factor <code>${hmacFactor}×</code>.</li>
-        <li><strong>Step 4 — Time &amp; cost:</strong> Computed <code>t = N / R</code> in log10 space to prevent IEEE-754 overflow, then multiplied hours by <code>$${costPerHour.toFixed(2)}/hr</code>.</li>
+        <li><strong>Step 4 — Human-readable scaling:</strong> Computed in <code>log10</code> space to avoid floating-point overflow, then mapped durations into plain English and cosmic timescales.</li>
       `;
     }
 
