@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>PAN Hash-Crack Estimator</title>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; base-uri 'none'; form-action 'none'">
 <style>
   :root {
     --bg: #0F141B;
@@ -150,7 +151,7 @@
   .badge.custom { color: var(--custom); border-color: var(--custom); }
 
   .table-scroll { overflow-x: auto; margin-top: 16px; }
-  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 760px; }
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; min-width: 800px; }
   caption { text-align: left; color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; }
   thead th {
     text-align: left;
@@ -182,7 +183,7 @@
 <div class="wrap">
 
   <h1>PAN Hash-Crack Estimator</h1>
-  <p class="sub">Protection mode, algorithm, attacker knowledge, and hardware — compared side by side.</p>
+  <p class="sub">Protection mode, algorithm, attacker knowledge, hardware, and cost — compared side by side.</p>
 
   <div class="grid-top">
 
@@ -251,6 +252,13 @@
       </div>
 
       <div class="panel">
+        <label style="margin:0 0 8px;">Cost assumptions</label>
+        <div class="row inline">
+          <div><label for="elecPrice">Electricity ($/kWh, home/dev/gamer rows)</label><input type="text" id="elecPrice" value="0.15" inputmode="decimal"></div>
+        </div>
+      </div>
+
+      <div class="panel">
         <label style="margin:0 0 8px;">Custom hardware</label>
         <div class="row inline">
           <div><label for="customName">Name</label><input type="text" id="customName" value="Custom cluster"></div>
@@ -294,12 +302,14 @@
     <summary>Methodology &amp; sources</summary>
     <ul>
       <li>Luhn digit is a checksum of the other 15, cutting brute-force keyspace 10×. Keyspace size is shown in the table caption above.</li>
-      <li>Measured: hashcat SHA2-256 / HMAC-SHA256 benchmarks for RTX 4090, RTX 5090, AWS p5.48xlarge (8×H100).</li>
-      <li>Estimated: home PC, dev workstation, AWS B200 — order-of-magnitude, not benchmarked.</li>
-      <li>Speculative: AWS P7-VeraRubin UltraServer (72× Rubin, GA Dec 2026) — no public hash-cracking benchmark exists; AWS's FP4/AI compute multipliers don't map directly to integer SHA throughput.</li>
-      <li>Custom hardware: single-node rate is a SHA-256 baseline, scaled by node count, the algorithm multiplier, and the keyed-hash penalty — same model as the presets. Cost is a simple avg-time × $/hr product.</li>
+      <li>Measured hash rates: hashcat SHA2-256 / HMAC-SHA256 benchmarks for RTX 4090, RTX 5090, AWS p5.48xlarge (8×H100).</li>
+      <li>Estimated hash rates: home PC, dev workstation, AWS B200 — order-of-magnitude, not benchmarked.</li>
+      <li>Speculative hash rate: AWS P7-VeraRubin UltraServer (72× Rubin, GA Dec 2026) — no public hash-cracking benchmark exists; AWS's FP4/AI compute multipliers don't map directly to integer SHA throughput.</li>
+      <li>Electricity costs (home PC, dev workstation, RTX 4090/5090 rows): system power draw estimates (150W / 350W / 600W / 750W under full load) × the electricity price field — not measured, and excludes cooling overhead.</li>
+      <li>Cloud costs: AWS on-demand list prices — p5.48xlarge $55.04/hr (us-east-1), p6-b200.48xlarge $113.93/hr (us-east-1), both Dec 2026. P7-VeraRubin UltraServer ~$2,083/hr is a reported reservation rate (Northern Virginia), not an official published list price — flag accordingly. Regional/commitment pricing varies; excludes storage and data transfer.</li>
+      <li>Custom hardware: single-node rate is a SHA-256 baseline, scaled by node count, the algorithm multiplier, and the keyed-hash penalty — same model as the presets. Cost is cost-per-node × nodes.</li>
       <li>Keyed-hash penalty (~5.1×) derived from RTX 5090 unkeyed:keyed HMAC-SHA256 ratio.</li>
-      <li>Key compromised = No: the table switches to brute-forcing the secret key itself (2^bits candidates), ignoring the PAN and the attacker-knowledge setting. Durations beyond the age of the universe (13.8 Gyr) are shown as a multiple of it, since raw exponents aren't meaningfully comparable.</li>
+      <li>Key compromised = No: the table switches to brute-forcing the secret key itself (2^bits candidates), ignoring the PAN and the attacker-knowledge setting. Durations beyond the age of the universe (13.8 Gyr) are shown as a multiple of it.</li>
       <li>Salted hash: public salt doesn't slow a single targeted guess — it mainly defeats precomputed/rainbow-table attacks.</li>
     </ul>
   </details>
@@ -310,15 +320,16 @@
 (function () {
   "use strict";
 
+  // kind: "electric" (wattage × $/kWh), "cloud" (fixed $/hr), "custom" (fields in UI)
   var PLATFORMS = [
-    { id: "home_cpu",   name: "Home PC (CPU only)",            rate: 2.5e8,    tier: "estimated",   checked: false },
-    { id: "dev_pc",     name: "Dev workstation (mid GPU)",     rate: 3.5e9,    tier: "estimated",   checked: false },
-    { id: "gamer_4090", name: "RTX 4090",                      rate: 2.214e10, tier: "measured",    checked: false },
-    { id: "gamer_5090", name: "RTX 5090",                      rate: 2.8353e10,tier: "measured",    checked: true  },
-    { id: "aws_h100x8", name: "AWS p5.48xlarge (8× H100)",     rate: 1.269e11, tier: "measured",    checked: true  },
-    { id: "aws_b200x8", name: "AWS p6-b200.48xlarge (8× B200)",rate: 2.5e11,   tier: "estimated",   checked: false },
-    { id: "aws_rubin",  name: "AWS P7-VeraRubin UltraServer",  rate: 2.28e12,  tier: "speculative", checked: true  },
-    { id: "custom",     name: "Custom hardware",               rate: null,     tier: "custom",      checked: true  }
+    { id: "home_cpu",   name: "Home PC (CPU only)",            rate: 2.5e8,    tier: "estimated",   checked: false, kind: "electric", watts: 150 },
+    { id: "dev_pc",     name: "Dev workstation (mid GPU)",     rate: 3.5e9,    tier: "estimated",   checked: false, kind: "electric", watts: 350 },
+    { id: "gamer_4090", name: "RTX 4090",                      rate: 2.214e10, tier: "measured",    checked: false, kind: "electric", watts: 600 },
+    { id: "gamer_5090", name: "RTX 5090",                      rate: 2.8353e10,tier: "measured",    checked: true,  kind: "electric", watts: 750 },
+    { id: "aws_h100x8", name: "AWS p5.48xlarge (8× H100)",     rate: 1.269e11, tier: "measured",    checked: true,  kind: "cloud", costPerHr: 55.04 },
+    { id: "aws_b200x8", name: "AWS p6-b200.48xlarge (8× B200)",rate: 2.5e11,   tier: "estimated",   checked: false, kind: "cloud", costPerHr: 113.93 },
+    { id: "aws_rubin",  name: "AWS P7-VeraRubin UltraServer",  rate: 2.28e12,  tier: "speculative", checked: true,  kind: "cloud", costPerHr: 2082.96 },
+    { id: "custom",     name: "Custom hardware",               rate: null,     tier: "custom",      checked: true,  kind: "custom" }
   ];
 
   var TIER_LABEL = { measured: "Measured", estimated: "Estimated", speculative: "Speculative", custom: "Custom" };
@@ -351,6 +362,7 @@
   var tableCaption = document.getElementById("tableCaption");
   var selectAll = document.getElementById("selectAll");
   var selectNone = document.getElementById("selectNone");
+  var elecPrice = document.getElementById("elecPrice");
   var customName = document.getElementById("customName");
   var customRate = document.getElementById("customRate");
   var customNodes = document.getElementById("customNodes");
@@ -381,6 +393,12 @@
       sum += d; alt = !alt;
     }
     return sum % 10 === 0;
+  }
+
+  function escapeHtml(str) {
+    return String(str).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
   }
 
   function sciHuman(x) {
@@ -499,6 +517,7 @@
 
     if (bruteForcingKey) {
       var bits = parseInt(keyBitsInput.value, 10) || 256;
+      bits = Math.max(1, Math.min(8192, bits));
       keyspace = Math.pow(2, bits);
       tableCaption.textContent =
         algo.toUpperCase() + ", keyed mode — brute-forcing the " + bits +
@@ -510,39 +529,45 @@
         algo.toUpperCase() + ", " + mode + " mode, keyspace " + fmtKeyspace(keyspace) + " candidates";
     }
 
+    var priceKwh = parseFloat(elecPrice.value) || 0;
+
     var checked = hwGrid.querySelectorAll('input[type="checkbox"]:checked');
     Array.prototype.forEach.call(checked, function (cb) {
       var id = cb.getAttribute("data-id");
       var p = PLATFORMS.filter(function (x) { return x.id === id; })[0];
 
-      var name = p.name, nodes = 1, baseRate, costPerHr = null;
+      var name = p.name, nodes = 1, baseRate, costPerHr;
 
-      if (id === "custom") {
+      if (p.kind === "custom") {
         name = customName.value.trim() || "Custom hardware";
         baseRate = parseFloat(customRate.value) || 0;
         nodes = parseInt(customNodes.value, 10) || 1;
         var costPerNode = parseFloat(customCost.value) || 0;
         costPerHr = costPerNode * nodes;
+      } else if (p.kind === "electric") {
+        baseRate = p.rate;
+        costPerHr = (p.watts / 1000) * priceKwh;
       } else {
         baseRate = p.rate;
+        costPerHr = p.costPerHr;
       }
 
       var totalBase = baseRate * nodes;
       var rate = totalBase * ALGO_MULT[algo] * (mode === "keyed" ? KEYED_FACTOR : 1);
       var avg = (keyspace / 2) / rate;
       var max = keyspace / rate;
-      var estCost = costPerHr !== null ? (avg / 3600) * costPerHr : null;
+      var estCost = (avg / 3600) * costPerHr;
 
       var tr = document.createElement("tr");
       tr.innerHTML =
-        "<td>" + name + "</td>" +
+        "<td>" + escapeHtml(name) + "</td>" +
         '<td><span class="badge ' + p.tier + '">' + TIER_LABEL[p.tier] + "</span></td>" +
         "<td>" + fmtRate(rate) + "</td>" +
         "<td>" + nodes + "</td>" +
-        "<td" + (costPerHr === null ? ' class="dash"' : "") + ">" + fmtMoney(costPerHr) + "</td>" +
+        "<td>" + fmtMoney(costPerHr) + "</td>" +
         '<td class="avg">' + fmtDuration(avg) + "</td>" +
         "<td>" + fmtDuration(max) + "</td>" +
-        "<td" + (estCost === null ? ' class="dash"' : "") + ">" + fmtMoney(estCost) + "</td>";
+        "<td>" + fmtMoney(estCost) + "</td>";
       resultsBody.appendChild(tr);
     });
 
@@ -560,6 +585,7 @@
   keyBitsInput.addEventListener("input", render);
   algoSelect.addEventListener("change", render);
   keyspaceSelect.addEventListener("change", render);
+  elecPrice.addEventListener("input", render);
   customName.addEventListener("input", render);
   customRate.addEventListener("input", render);
   customNodes.addEventListener("input", render);
