@@ -3,487 +3,270 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PAN Hash-Cracking Playground — how long would it take?</title>
-<meta name="description" content="An interactive estimator for how long brute-forcing a card PAN would take, across protection modes, hash algorithms, keyspace assumptions, and hardware — from a home PC to AWS's largest GPU systems.">
+<title>PAN Hash-Crack Estimator</title>
 <style>
   :root {
     --bg: #0F141B;
     --panel: #151C25;
     --panel-2: #121921;
     --border: #262F3B;
-    --rail: #2A3442;
     --text: #E7ECF2;
     --muted: #8995A6;
-    --muted-2: #67727F;
     --accent: #4FA6A0;
     --accent-soft: rgba(79,166,160,0.14);
     --estimate: #D9A441;
-    --estimate-soft: rgba(217,164,65,0.14);
     --speculative: #BD6A3A;
-    --speculative-soft: rgba(189,106,58,0.16);
     --danger: #C3685F;
-    --danger-soft: rgba(195,104,95,0.14);
-    --radius-lg: 14px;
-    --radius-sm: 8px;
-    --serif: Georgia, "Iowan Old Style", "Times New Roman", serif;
+    --radius: 8px;
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
-    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace;
     color-scheme: dark;
   }
   * { box-sizing: border-box; }
-  html, body {
-    height: 100%;
-    background: var(--bg);
-  }
   body {
     margin: 0;
+    background: var(--bg);
     color: var(--text);
     font-family: var(--sans);
-    line-height: 1.5;
-    padding-top: env(safe-area-inset-top, 0px);
-    padding-bottom: env(safe-area-inset-bottom, 0px);
+    font-size: 14px;
+    line-height: 1.4;
+    padding: env(safe-area-inset-top,0px) 0 env(safe-area-inset-bottom,0px);
   }
-  html { scroll-padding-top: env(safe-area-inset-top, 0px); }
+  .wrap { max-width: 980px; margin: 0 auto; padding: 24px 18px 40px; }
 
-  .wrap {
-    max-width: 760px;
-    margin: 0 auto;
-    padding: 56px 20px 80px;
-  }
+  h1 { font-size: 1.25rem; margin: 0 0 2px; }
+  .sub { color: var(--muted); font-size: 0.8rem; margin: 0 0 18px; }
 
-  header h1 {
-    font-family: var(--serif);
-    font-size: 2.1rem;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    margin: 0 0 10px;
-    color: var(--text);
+  .grid-top {
+    display: grid;
+    grid-template-columns: 340px 1fr;
+    gap: 16px;
+    align-items: start;
   }
-  header p.lede {
-    color: var(--muted);
-    max-width: 62ch;
-    font-size: 1.02rem;
-    margin: 0 0 6px;
-  }
-  header p.context {
-    color: var(--muted-2);
-    max-width: 66ch;
-    font-size: 0.92rem;
-    margin: 0 0 40px;
-  }
-
-  .rail-group {
-    position: relative;
-    margin-bottom: 0;
-  }
-  .rail-group::before {
-    content: "";
-    position: absolute;
-    left: 15px;
-    top: 44px;
-    bottom: -28px;
-    width: 1px;
-    background: var(--rail);
-  }
-  .rail-group:last-of-type::before { display: none; }
-
-  .step {
-    position: relative;
-    padding-left: 48px;
-    margin-bottom: 28px;
-  }
-  .step-dot {
-    position: absolute;
-    left: 0;
-    top: 2px;
-    width: 31px;
-    height: 31px;
-    border-radius: 50%;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    font-family: var(--mono);
-    font-size: 0.78rem;
-    color: var(--muted);
-  }
-  .step h2 {
-    font-size: 1rem;
-    font-weight: 600;
-    margin: 2px 0 6px;
-    color: var(--text);
-  }
-  .step .help {
-    color: var(--muted);
-    font-size: 0.88rem;
-    margin: 0 0 14px;
-    max-width: 58ch;
-  }
+  @media (max-width: 760px) { .grid-top { grid-template-columns: 1fr; } }
 
   .panel {
     background: var(--panel);
     border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 18px 20px;
+    border-radius: var(--radius);
+    padding: 12px 14px;
   }
+  .panel + .panel { margin-top: 12px; }
 
-  label.field-label {
-    display: block;
-    font-size: 0.82rem;
-    color: var(--muted);
-    margin-bottom: 6px;
-  }
-
+  label { display: block; font-size: 0.72rem; color: var(--muted); margin-bottom: 3px; }
   input[type="text"], select {
     width: 100%;
     background: var(--panel-2);
     border: 1px solid var(--border);
     color: var(--text);
-    border-radius: var(--radius-sm);
-    padding: 10px 12px;
+    border-radius: 6px;
+    padding: 6px 8px;
     font-family: var(--mono);
-    font-size: 0.95rem;
-  }
-  input[type="text"]:focus, select:focus, .radio-card:focus-within {
-    outline: 2px solid var(--accent);
-    outline-offset: 1px;
+    font-size: 0.85rem;
   }
   select { font-family: var(--sans); }
+  .row { margin-bottom: 8px; }
+  .row:last-child { margin-bottom: 0; }
+  .row.inline { display: flex; gap: 8px; align-items: flex-end; }
+  .row.inline > div { flex: 1; }
 
-  .pan-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
-  .pan-row > div:first-child { flex: 1 1 260px; }
-  .luhn-chip {
+  .chip {
     font-family: var(--mono);
-    font-size: 0.8rem;
-    padding: 9px 12px;
-    border-radius: var(--radius-sm);
+    font-size: 0.72rem;
+    padding: 6px 8px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
     white-space: nowrap;
-    border: 1px solid var(--border);
   }
-  .luhn-chip.valid { color: var(--accent); border-color: var(--accent); background: var(--accent-soft); }
-  .luhn-chip.invalid { color: var(--danger); border-color: var(--danger); background: var(--danger-soft); }
+  .chip.valid { color: var(--accent); border-color: var(--accent); }
+  .chip.invalid { color: var(--danger); border-color: var(--danger); }
 
-  .radio-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 10px;
-  }
-  @media (max-width: 520px) { .radio-grid { grid-template-columns: 1fr; } }
-
-  .radio-card {
+  .pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .pill {
+    font-size: 0.78rem;
+    padding: 6px 10px;
+    border-radius: 999px;
     border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 11px 13px;
-    cursor: pointer;
     background: var(--panel-2);
+    cursor: pointer;
+    user-select: none;
   }
-  .radio-card.selected {
-    border-color: var(--accent);
-    background: var(--accent-soft);
-  }
-  .radio-card input { position: absolute; opacity: 0; pointer-events: none; }
-  .radio-card .rc-title { font-size: 0.92rem; font-weight: 600; margin-bottom: 2px; }
-  .radio-card .rc-sub { font-size: 0.8rem; color: var(--muted); }
+  .pill input { position: absolute; opacity: 0; pointer-events: none; }
+  .pill.selected { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
 
-  .conditional {
-    margin-top: 14px;
-    padding-top: 14px;
-    border-top: 1px dashed var(--border);
+  .note {
+    font-size: 0.74rem;
+    color: var(--estimate);
+    margin-top: 6px;
+    display: none;
   }
+  .note.show { display: block; }
 
-  .callout {
-    margin-top: 12px;
-    border-radius: var(--radius-sm);
-    padding: 11px 13px;
-    font-size: 0.85rem;
-    border: 1px solid var(--estimate);
-    background: var(--estimate-soft);
-    color: var(--text);
-  }
-  .callout strong { color: var(--estimate); }
-
-  .badge {
-    display: inline-block;
+  .preview {
     font-family: var(--mono);
-    font-size: 0.68rem;
-    padding: 2px 7px;
+    font-size: 0.74rem;
+    color: var(--muted);
+    margin-top: 8px;
+    word-break: break-all;
+  }
+  .preview span { color: var(--text); }
+
+  .hw-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+  .hw-head .links { font-size: 0.74rem; }
+  .hw-head .links a { color: var(--accent); text-decoration: none; margin-left: 10px; cursor: pointer; }
+
+  .hw-grid {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 6px;
+  }
+  @media (max-width: 460px) { .hw-grid { grid-template-columns: 1fr; } }
+  .hw-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.82rem;
+    padding: 7px 9px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--panel-2);
+    cursor: pointer;
+  }
+  .hw-item input { accent-color: var(--accent); }
+  .hw-item .t { flex: 1; }
+  .hw-item .badge {
+    font-family: var(--mono);
+    font-size: 0.62rem;
+    padding: 1px 5px;
     border-radius: 999px;
     border: 1px solid;
-    margin-left: 8px;
-    vertical-align: middle;
   }
   .badge.measured { color: var(--accent); border-color: var(--accent); }
   .badge.estimated { color: var(--estimate); border-color: var(--estimate); }
   .badge.speculative { color: var(--speculative); border-color: var(--speculative); }
 
-  select optgroup { font-family: var(--sans); color: var(--muted); }
-
-  .hash-preview {
-    margin-top: 14px;
-    font-family: var(--mono);
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 16px;
     font-size: 0.82rem;
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 10px 12px;
-    word-break: break-all;
-    color: var(--text);
   }
-  .hash-preview .pv-label { color: var(--muted); display: block; margin-bottom: 4px; font-family: var(--sans); font-size: 0.78rem; }
-
-  /* Summary */
-  #summary {
-    margin-top: 44px;
-    background: var(--panel);
-    border: 1px solid var(--border);
-    border-top: 3px solid var(--accent);
-    border-radius: var(--radius-lg);
-    padding: 24px 24px 22px;
-  }
-  #summary h2 {
-    font-family: var(--serif);
-    font-size: 1.3rem;
-    margin: 0 0 4px;
-  }
-  #summary .summary-sub { color: var(--muted); font-size: 0.88rem; margin: 0 0 20px; }
-
-  .stat-grid {
-    display: grid;
-    grid-template-columns: repeat(2, 1fr);
-    gap: 14px;
-    margin-bottom: 18px;
-  }
-  @media (max-width: 520px) { .stat-grid { grid-template-columns: 1fr; } }
-  .stat {
-    background: var(--panel-2);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 13px 14px;
-  }
-  .stat .stat-label { font-size: 0.76rem; color: var(--muted); margin-bottom: 5px; }
-  .stat .stat-value { font-family: var(--mono); font-size: 1.15rem; color: var(--text); }
-  .stat .stat-value.big { color: var(--accent); }
-
-  .sentence {
-    font-size: 1rem;
-    line-height: 1.6;
-    padding-top: 14px;
-    border-top: 1px solid var(--border);
-  }
-  .sentence strong { color: var(--accent); }
-  .sentence .warn { color: var(--speculative); }
-
-  details.methodology {
-    margin-top: 40px;
-    border: 1px solid var(--border);
-    border-radius: var(--radius-lg);
-    padding: 16px 20px;
-    background: var(--panel);
-  }
-  details.methodology summary {
-    cursor: pointer;
+  caption { text-align: left; color: var(--muted); font-size: 0.78rem; margin-bottom: 6px; }
+  thead th {
+    text-align: left;
+    color: var(--muted);
     font-weight: 600;
-    font-size: 0.95rem;
+    font-size: 0.72rem;
+    padding: 6px 10px;
+    border-bottom: 1px solid var(--border);
   }
-  details.methodology ul { padding-left: 20px; color: var(--muted); font-size: 0.88rem; }
-  details.methodology li { margin-bottom: 8px; }
+  tbody td {
+    padding: 7px 10px;
+    border-bottom: 1px solid var(--border);
+    font-family: var(--mono);
+  }
+  tbody td:first-child { font-family: var(--sans); }
+  tbody tr:last-child td { border-bottom: none; }
+  td.avg { color: var(--accent); }
 
-  footer {
-    text-align: center;
-    color: var(--muted-2);
-    font-size: 0.78rem;
-    margin-top: 40px;
-  }
-
-  @media (prefers-reduced-motion: no-preference) {
-    #summary { transition: border-color 0.2s ease; }
-  }
+  details { margin-top: 18px; font-size: 0.78rem; color: var(--muted); }
+  details summary { cursor: pointer; color: var(--text); }
+  details ul { padding-left: 18px; }
+  details li { margin-bottom: 4px; }
 </style>
 </head>
 <body>
 <div class="wrap">
 
-  <header>
-    <h1>How long would it actually take to crack that PAN?</h1>
-    <p class="lede">
-      Pick how the card number is protected, which algorithm guards it, what the
-      attacker already knows, and what hardware they're running — then read the
-      estimate at the bottom.
-    </p>
-    <p class="context">
-      Built as a companion to a discussion of PCI DSS's customized approach and
-      PAN protection. All numbers below are either real published benchmarks or
-      clearly flagged estimates — see "Methodology &amp; sources" at the bottom.
-    </p>
-  </header>
+  <h1>PAN Hash-Crack Estimator</h1>
+  <p class="sub">Protection mode, algorithm, attacker knowledge, and hardware — compared side by side.</p>
 
-  <div class="rail-group">
+  <div class="grid-top">
 
-    <div class="step">
-      <div class="step-dot">1</div>
-      <h2>The card number (PAN)</h2>
-      <p class="help">A 16-digit PAN. Its last digit is a Luhn check digit, not free entropy — that matters later.</p>
+    <div class="col-left">
       <div class="panel">
-        <div class="pan-row">
+        <div class="row inline">
           <div>
-            <label class="field-label" for="pan">PAN</label>
+            <label for="pan">PAN</label>
             <input type="text" id="pan" maxlength="19" value="5555123456780004" inputmode="numeric">
           </div>
-          <span id="luhnChip" class="luhn-chip"></span>
-        </div>
-      </div>
-    </div>
-
-    <div class="step">
-      <div class="step-dot">2</div>
-      <h2>How is it protected?</h2>
-      <p class="help">What sits between the attacker and the raw PAN.</p>
-      <div class="panel">
-        <div class="radio-grid" id="modeGrid">
-          <label class="radio-card" data-mode="plaintext">
-            <input type="radio" name="mode" value="plaintext">
-            <div class="rc-title">Plaintext</div>
-            <div class="rc-sub">No hash at all</div>
-          </label>
-          <label class="radio-card" data-mode="unsalted">
-            <input type="radio" name="mode" value="unsalted" checked>
-            <div class="rc-title">Unsalted hash</div>
-            <div class="rc-sub">hash(PAN)</div>
-          </label>
-          <label class="radio-card" data-mode="salted">
-            <input type="radio" name="mode" value="salted">
-            <div class="rc-title">Salted hash</div>
-            <div class="rc-sub">hash(salt + PAN), salt is public</div>
-          </label>
-          <label class="radio-card" data-mode="keyed">
-            <input type="radio" name="mode" value="keyed">
-            <div class="rc-title">Keyed hash (HMAC)</div>
-            <div class="rc-sub">Needs a secret key to compute</div>
-          </label>
+          <span id="luhnChip" class="chip"></span>
         </div>
 
-        <div class="conditional" id="saltRow" style="display:none;">
-          <label class="field-label" for="salt">Salt (public, stored alongside the hash)</label>
-          <input type="text" id="salt" value="a1f9c3">
+        <div class="row">
+          <label>Protection mode</label>
+          <div class="pills" id="modeGrid">
+            <label class="pill" data-mode="plaintext"><input type="radio" name="mode" value="plaintext">Plaintext</label>
+            <label class="pill" data-mode="unsalted"><input type="radio" name="mode" value="unsalted" checked>Unsalted hash</label>
+            <label class="pill" data-mode="salted"><input type="radio" name="mode" value="salted">Salted hash</label>
+            <label class="pill" data-mode="keyed"><input type="radio" name="mode" value="keyed">Keyed hash</label>
+          </div>
+          <div class="row inline" id="saltRow" style="display:none; margin-top:8px;">
+            <div><label for="salt">Salt</label><input type="text" id="salt" value="a1f9c3"></div>
+          </div>
+          <div class="row inline" id="keyRow" style="display:none; margin-top:8px;">
+            <div><label for="hmacKey">Secret key (preview only)</label><input type="text" id="hmacKey" value="demo-secret-key"></div>
+          </div>
+          <div class="note" id="keyedNote">Assumes the key has also leaked — if it hasn't, this cannot be brute-forced at all.</div>
         </div>
 
-        <div class="conditional" id="keyRow" style="display:none;">
-          <label class="field-label" for="hmacKey">Secret key (for the live preview only)</label>
-          <input type="text" id="hmacKey" value="demo-secret-key">
-          <div class="callout">
-            <strong>Important:</strong> if this key is genuinely secret, the PAN
-            cannot be brute-forced at all — there's nothing to compute a guess
-            against. The timing estimate below only applies to the scenario
-            where the key has <em>also</em> leaked (e.g. an HSM or config
-            compromise), leaving only the PAN's own keyspace to search.
+        <div class="row inline">
+          <div>
+            <label for="algo">Algorithm</label>
+            <select id="algo">
+              <option value="md5">MD5</option>
+              <option value="sha1">SHA-1</option>
+              <option value="sha256" selected>SHA-256</option>
+              <option value="sha384">SHA-384</option>
+              <option value="sha512">SHA-512</option>
+            </select>
+          </div>
+          <div>
+            <label for="keyspace">Attacker knowledge</label>
+            <select id="keyspace">
+              <option value="full">None (10^16)</option>
+              <option value="luhn" selected>Luhn-valid only (10^15)</option>
+              <option value="bin">BIN known (10^10)</option>
+              <option value="bin_luhn">BIN known + Luhn (10^9)</option>
+            </select>
           </div>
         </div>
+
+        <div class="preview"><span id="previewValue">—</span></div>
       </div>
     </div>
 
-    <div class="step" id="algoStep">
-      <div class="step-dot">3</div>
-      <h2>Algorithm</h2>
-      <p class="help">Which hash function is doing the work.</p>
+    <div class="col-right">
       <div class="panel">
-        <label class="field-label" for="algo">Hash algorithm</label>
-        <select id="algo">
-          <option value="md5">MD5 (legacy, fast — timing estimate only, no live preview)</option>
-          <option value="sha1">SHA-1 (legacy)</option>
-          <option value="sha256" selected>SHA-256</option>
-          <option value="sha384">SHA-384</option>
-          <option value="sha512">SHA-512</option>
-        </select>
-        <div class="hash-preview" id="previewBox" style="display:none;">
-          <span class="pv-label">Live preview (computed in your browser, nothing leaves this page)</span>
-          <span id="previewValue">—</span>
+        <div class="hw-head">
+          <label style="margin:0;">Hardware (select to compare)</label>
+          <span class="links"><a id="selectAll">all</a><a id="selectNone">none</a></span>
         </div>
-      </div>
-    </div>
-
-    <div class="step">
-      <div class="step-dot">4</div>
-      <h2>What does the attacker already know?</h2>
-      <p class="help">Every assumption here shrinks the search space.</p>
-      <div class="panel">
-        <label class="field-label" for="keyspace">Attacker's starting knowledge</label>
-        <select id="keyspace">
-          <option value="full">Nothing — tries every possible 16-digit number (10^16)</option>
-          <option value="luhn" selected>Knows PANs must pass Luhn — only tries valid ones (10^15)</option>
-          <option value="bin">Knows the 6-digit BIN (issuer prefix), ignores Luhn (10^10)</option>
-          <option value="bin_luhn">Knows the BIN and filters for Luhn validity (10^9)</option>
-        </select>
-      </div>
-    </div>
-
-    <div class="step">
-      <div class="step-dot">5</div>
-      <h2>Hardware</h2>
-      <p class="help">Everyday machines through AWS's current flagship GPU system.</p>
-      <div class="panel">
-        <label class="field-label" for="platform">Compute platform</label>
-        <select id="platform">
-          <optgroup label="Everyday hardware">
-            <option value="home_cpu">Average home PC — CPU only</option>
-            <option value="dev_pc">Developer workstation — CPU + mid-range GPU</option>
-            <option value="gamer_4090">Gamer PC — NVIDIA RTX 4090</option>
-            <option value="gamer_5090" selected>Gamer PC — NVIDIA RTX 5090</option>
-          </optgroup>
-          <optgroup label="AWS cloud">
-            <option value="aws_h100x8">AWS p5.48xlarge — 8× NVIDIA H100</option>
-            <option value="aws_b200x8">AWS p6-b200.48xlarge — 8× NVIDIA B200</option>
-            <option value="aws_rubin">AWS P7-VeraRubin UltraServer — 72× NVIDIA Rubin</option>
-          </optgroup>
-        </select>
-        <div id="platformBadgeRow" style="margin-top:10px;"></div>
+        <div class="hw-grid" id="hwGrid"></div>
       </div>
     </div>
 
   </div>
 
-  <section id="summary">
-    <h2>Estimate</h2>
-    <p class="summary-sub">Recalculates instantly as you change anything above.</p>
+  <table id="resultsTable">
+    <caption id="tableCaption">—</caption>
+    <thead>
+      <tr><th>Hardware</th><th>Tier</th><th>Rate</th><th>Keyspace</th><th>Avg time</th><th>Max time</th></tr>
+    </thead>
+    <tbody id="resultsBody"></tbody>
+  </table>
 
-    <div class="stat-grid">
-      <div class="stat">
-        <div class="stat-label">Keyspace (candidates to try)</div>
-        <div class="stat-value" id="outKeyspace">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Effective guess rate</div>
-        <div class="stat-value" id="outRate">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Average time to find it</div>
-        <div class="stat-value big" id="outAvg">—</div>
-      </div>
-      <div class="stat">
-        <div class="stat-label">Worst case (full exhaustive search)</div>
-        <div class="stat-value big" id="outMax">—</div>
-      </div>
-    </div>
-
-    <p class="sentence" id="outSentence">—</p>
-  </section>
-
-  <details class="methodology">
+  <details>
     <summary>Methodology &amp; sources</summary>
     <ul>
-      <li><strong>Luhn.</strong> A PAN's last digit is a checksum of the other 15, so filtering for Luhn-valid numbers cuts the brute-force keyspace by 10×. It is not a security control — it only catches typos.</li>
-      <li><strong>"Measured" hardware figures</strong> come from published hashcat SHA2-256 (and HMAC-SHA256) benchmarks: RTX 4090 (hashcat v7.0.0), RTX 5090 FE (hashcat v6.2.6), and AWS's own p5.48xlarge (8× H100) instance (public hashcat v6.2.6 CUDA benchmark).</li>
-      <li><strong>"Estimated" hardware figures</strong> (home PC, developer workstation, AWS B200) have no benchmark cited here — they're reasonable orders of magnitude based on known hardware classes, not measurements.</li>
-      <li><strong>"Speculative" figures</strong> (AWS's P7-VeraRubin UltraServer, the 72-GPU system AWS made generally available on 1 Dec 2026) are extrapolated from GPU count and generational trends. No public SHA-256/HMAC cracking benchmark exists for Rubin or B300-class GPUs as of this writing — AWS's own "2.3–2.6× compute" marketing figures describe FP4 tensor throughput for AI workloads, which does not translate directly to integer SHA hashing speed.</li>
-      <li><strong>Keyed-hash penalty.</strong> The ~5.1× slowdown applied to keyed mode is derived from the empirical ratio between hashcat's unkeyed SHA-256 and keyed HMAC-SHA256 benchmarks on an RTX 5090, applied here as an approximation across algorithms.</li>
-      <li><strong>Salted hash.</strong> A public salt does not meaningfully slow a targeted brute-force attempt on one hash — the attacker just includes the known salt in every guess. It mainly defeats precomputed/rainbow-table attacks across many hashes at once.</li>
-      <li>This tool estimates timing only. It does not store, transmit, or log anything you type.</li>
+      <li>Luhn digit is a checksum of the other 15, cutting brute-force keyspace 10×.</li>
+      <li>Measured: hashcat SHA2-256 / HMAC-SHA256 benchmarks for RTX 4090, RTX 5090, AWS p5.48xlarge (8×H100).</li>
+      <li>Estimated: home PC, dev workstation, AWS B200 — order-of-magnitude, not benchmarked.</li>
+      <li>Speculative: AWS P7-VeraRubin UltraServer (72× Rubin, GA Dec 2026) — no public hash-cracking benchmark exists; AWS's FP4/AI compute multipliers don't map directly to integer SHA throughput.</li>
+      <li>Keyed-hash penalty (~5.1×) derived from RTX 5090 unkeyed:keyed HMAC-SHA256 ratio.</li>
+      <li>Salted hash: public salt doesn't slow a single targeted guess — it mainly defeats precomputed/rainbow-table attacks.</li>
     </ul>
   </details>
-
-  <footer>
-    Educational estimator — not a security assessment tool. Figures current as of December 2026.
-  </footer>
 
 </div>
 
@@ -491,100 +274,90 @@
 (function () {
   "use strict";
 
-  // ---- Platform data: rate is SHA-256 (unkeyed) hashes/sec ----
-  var PLATFORMS = {
-    home_cpu:    { name: "Average home PC (CPU only)",                 rate: 2.5e8,  tier: "estimated" },
-    dev_pc:      { name: "Developer workstation (CPU + mid-range GPU)", rate: 3.5e9,  tier: "estimated" },
-    gamer_4090:  { name: "Gamer PC — NVIDIA RTX 4090",                  rate: 2.214e10, tier: "measured" },
-    gamer_5090:  { name: "Gamer PC — NVIDIA RTX 5090",                  rate: 2.8353e10, tier: "measured" },
-    aws_h100x8:  { name: "AWS p5.48xlarge — 8× NVIDIA H100",            rate: 1.269e11, tier: "measured" },
-    aws_b200x8:  { name: "AWS p6-b200.48xlarge — 8× NVIDIA B200",       rate: 2.5e11, tier: "estimated" },
-    aws_rubin:   { name: "AWS P7-VeraRubin UltraServer — 72× NVIDIA Rubin", rate: 2.28e12, tier: "speculative" }
-  };
+  var PLATFORMS = [
+    { id: "home_cpu",   name: "Home PC (CPU only)",            rate: 2.5e8,   tier: "estimated",    checked: false },
+    { id: "dev_pc",     name: "Dev workstation (mid GPU)",     rate: 3.5e9,   tier: "estimated",    checked: false },
+    { id: "gamer_4090", name: "RTX 4090",                      rate: 2.214e10,tier: "measured",      checked: false },
+    { id: "gamer_5090", name: "RTX 5090",                      rate: 2.8353e10,tier: "measured",     checked: true  },
+    { id: "aws_h100x8", name: "AWS p5.48xlarge (8× H100)",     rate: 1.269e11,tier: "measured",      checked: true  },
+    { id: "aws_b200x8", name: "AWS p6-b200.48xlarge (8× B200)",rate: 2.5e11,  tier: "estimated",     checked: false },
+    { id: "aws_rubin",  name: "AWS P7-VeraRubin UltraServer",  rate: 2.28e12, tier: "speculative",   checked: true  }
+  ];
 
   var TIER_LABEL = { measured: "Measured", estimated: "Estimated", speculative: "Speculative" };
 
-  // Multiplier relative to unkeyed SHA-256 throughput
-  var ALGO_MULT = {
-    md5:    6.5,
-    sha1:   2.6,
-    sha256: 1.0,
-    sha384: 0.33,
-    sha512: 0.33
-  };
-
-  var KEYED_FACTOR = 0.195; // derived from RTX5090 unkeyed:keyed HMAC-SHA256 ratio
+  var ALGO_MULT = { md5: 6.5, sha1: 2.6, sha256: 1.0, sha384: 0.33, sha512: 0.33 };
+  var KEYED_FACTOR = 0.195;
 
   var KEYSPACE = {
-    full:     { freeDigits: 16, label: "Full 16-digit space, no filtering" },
-    luhn:     { freeDigits: 15, label: "Luhn-valid numbers only" },
-    bin:      { freeDigits: 10, label: "6-digit BIN known, no Luhn filter" },
-    bin_luhn: { freeDigits: 9,  label: "6-digit BIN known + Luhn filter" }
+    full: 16, luhn: 15, bin: 10, bin_luhn: 9
   };
 
   var SUBTLE_ALGO = { sha1: "SHA-1", sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
 
-  // ---- Elements ----
   var panInput = document.getElementById("pan");
   var luhnChip = document.getElementById("luhnChip");
   var modeGrid = document.getElementById("modeGrid");
   var saltRow = document.getElementById("saltRow");
   var keyRow = document.getElementById("keyRow");
+  var keyedNote = document.getElementById("keyedNote");
   var saltInput = document.getElementById("salt");
   var keyInput = document.getElementById("hmacKey");
   var algoSelect = document.getElementById("algo");
-  var algoStep = document.getElementById("algoStep");
   var keyspaceSelect = document.getElementById("keyspace");
-  var platformSelect = document.getElementById("platform");
-  var platformBadgeRow = document.getElementById("platformBadgeRow");
-  var previewBox = document.getElementById("previewBox");
+  var hwGrid = document.getElementById("hwGrid");
   var previewValue = document.getElementById("previewValue");
+  var resultsBody = document.getElementById("resultsBody");
+  var tableCaption = document.getElementById("tableCaption");
+  var selectAll = document.getElementById("selectAll");
+  var selectNone = document.getElementById("selectNone");
 
-  var outKeyspace = document.getElementById("outKeyspace");
-  var outRate = document.getElementById("outRate");
-  var outAvg = document.getElementById("outAvg");
-  var outMax = document.getElementById("outMax");
-  var outSentence = document.getElementById("outSentence");
+  PLATFORMS.forEach(function (p) {
+    var item = document.createElement("label");
+    item.className = "hw-item";
+    item.innerHTML =
+      '<input type="checkbox" data-id="' + p.id + '"' + (p.checked ? " checked" : "") + '>' +
+      '<span class="t">' + p.name + '</span>' +
+      '<span class="badge ' + p.tier + '">' + TIER_LABEL[p.tier] + '</span>';
+    hwGrid.appendChild(item);
+  });
 
   function currentMode() {
-    var checked = modeGrid.querySelector('input[name="mode"]:checked');
-    return checked ? checked.value : "unsalted";
+    var c = modeGrid.querySelector('input[name="mode"]:checked');
+    return c ? c.value : "unsalted";
   }
 
   function luhnValid(numStr) {
     var digits = numStr.replace(/\D/g, "");
-    if (digits.length === 0) return false;
+    if (!digits.length) return false;
     var sum = 0, alt = false;
     for (var i = digits.length - 1; i >= 0; i--) {
       var d = parseInt(digits.charAt(i), 10);
       if (alt) { d *= 2; if (d > 9) d -= 9; }
-      sum += d;
-      alt = !alt;
+      sum += d; alt = !alt;
     }
     return sum % 10 === 0;
   }
 
-  function fmtDuration(seconds) {
-    if (!isFinite(seconds)) return "—";
-    if (seconds < 0.001) return "effectively instant";
-    if (seconds < 1) return (seconds * 1000).toFixed(0) + " ms";
-    if (seconds < 60) return seconds.toFixed(1) + " seconds";
-    if (seconds < 3600) return (seconds / 60).toFixed(1) + " minutes";
-    if (seconds < 86400) return (seconds / 3600).toFixed(1) + " hours";
-    var years = seconds / 31557600;
-    if (seconds < 31557600) return (seconds / 86400).toFixed(1) + " days";
-    if (years < 1000) return years.toFixed(1) + " years";
-    if (years < 1e6) return Math.round(years).toLocaleString() + " years";
-    return years.toExponential(2) + " years";
+  function fmtDuration(s) {
+    if (!isFinite(s)) return "—";
+    if (s < 0.001) return "instant";
+    if (s < 1) return (s * 1000).toFixed(0) + " ms";
+    if (s < 60) return s.toFixed(1) + " s";
+    if (s < 3600) return (s / 60).toFixed(1) + " min";
+    if (s < 86400) return (s / 3600).toFixed(1) + " h";
+    var years = s / 31557600;
+    if (s < 31557600) return (s / 86400).toFixed(1) + " d";
+    if (years < 1000) return years.toFixed(1) + " yr";
+    if (years < 1e6) return Math.round(years).toLocaleString() + " yr";
+    return years.toExponential(2) + " yr";
   }
 
   function fmtRate(hps) {
-    var units = [["H/s", 1], ["KH/s", 1e3], ["MH/s", 1e6], ["GH/s", 1e9], ["TH/s", 1e12]];
-    var chosen = units[0];
-    for (var i = 0; i < units.length; i++) {
-      if (hps >= units[i][1]) chosen = units[i];
-    }
-    return (hps / chosen[1]).toFixed(2) + " " + chosen[0];
+    var u = [["H/s",1],["KH/s",1e3],["MH/s",1e6],["GH/s",1e9],["TH/s",1e12]];
+    var c = u[0];
+    for (var i = 0; i < u.length; i++) if (hps >= u[i][1]) c = u[i];
+    return (hps / c[1]).toFixed(2) + " " + c[0];
   }
 
   function fmtKeyspace(n) {
@@ -593,11 +366,8 @@
   }
 
   function hexFromBuffer(buf) {
-    var bytes = new Uint8Array(buf);
-    var hex = "";
-    for (var i = 0; i < bytes.length; i++) {
-      hex += bytes[i].toString(16).padStart(2, "0");
-    }
+    var bytes = new Uint8Array(buf), hex = "";
+    for (var i = 0; i < bytes.length; i++) hex += bytes[i].toString(16).padStart(2, "0");
     return hex;
   }
 
@@ -606,113 +376,81 @@
     var algo = algoSelect.value;
     var pan = panInput.value.trim();
 
-    if (mode === "plaintext") {
-      previewBox.style.display = "block";
-      previewValue.textContent = pan + "  (stored or sent in the clear — nothing to crack)";
-      return;
-    }
-
+    if (mode === "plaintext") { previewValue.textContent = pan + " (clear text)"; return; }
     if (algo === "md5" || !window.crypto || !window.crypto.subtle) {
-      previewBox.style.display = "block";
-      previewValue.textContent = "Live preview not available for this selection in-browser. Timing estimate below is still computed.";
-      return;
+      previewValue.textContent = "no live preview for this selection"; return;
     }
 
-    var input;
     if (mode === "salted") {
-      input = (saltInput.value || "") + pan;
-      previewBox.style.display = "block";
-      window.crypto.subtle.digest(SUBTLE_ALGO[algo], new TextEncoder().encode(input))
-        .then(function (buf) { previewValue.textContent = hexFromBuffer(buf); })
-        .catch(function () { previewValue.textContent = "Could not compute preview."; });
+      window.crypto.subtle.digest(SUBTLE_ALGO[algo], new TextEncoder().encode((saltInput.value || "") + pan))
+        .then(function (b) { previewValue.textContent = hexFromBuffer(b); });
     } else if (mode === "keyed") {
-      previewBox.style.display = "block";
-      var keyBytes = new TextEncoder().encode(keyInput.value || "");
-      window.crypto.subtle.importKey(
-        "raw", keyBytes, { name: "HMAC", hash: SUBTLE_ALGO[algo] }, false, ["sign"]
-      ).then(function (cryptoKey) {
-        return window.crypto.subtle.sign("HMAC", cryptoKey, new TextEncoder().encode(pan));
-      }).then(function (buf) {
-        previewValue.textContent = hexFromBuffer(buf);
-      }).catch(function () { previewValue.textContent = "Could not compute preview."; });
+      var kb = new TextEncoder().encode(keyInput.value || "");
+      window.crypto.subtle.importKey("raw", kb, { name: "HMAC", hash: SUBTLE_ALGO[algo] }, false, ["sign"])
+        .then(function (k) { return window.crypto.subtle.sign("HMAC", k, new TextEncoder().encode(pan)); })
+        .then(function (b) { previewValue.textContent = hexFromBuffer(b); });
     } else {
-      previewBox.style.display = "block";
       window.crypto.subtle.digest(SUBTLE_ALGO[algo], new TextEncoder().encode(pan))
-        .then(function (buf) { previewValue.textContent = hexFromBuffer(buf); })
-        .catch(function () { previewValue.textContent = "Could not compute preview."; });
+        .then(function (b) { previewValue.textContent = hexFromBuffer(b); });
     }
   }
 
   function render() {
     var pan = panInput.value.trim();
     var valid = luhnValid(pan);
-    luhnChip.textContent = valid ? "Luhn-valid ✓" : "Luhn-invalid ✕";
-    luhnChip.className = "luhn-chip " + (valid ? "valid" : "invalid");
+    luhnChip.textContent = valid ? "Luhn ✓" : "Luhn ✕";
+    luhnChip.className = "chip " + (valid ? "valid" : "invalid");
 
     var mode = currentMode();
-    Array.prototype.forEach.call(modeGrid.querySelectorAll(".radio-card"), function (card) {
-      card.classList.toggle("selected", card.getAttribute("data-mode") === mode);
+    Array.prototype.forEach.call(modeGrid.querySelectorAll(".pill"), function (p) {
+      p.classList.toggle("selected", p.getAttribute("data-mode") === mode);
     });
-    saltRow.style.display = mode === "salted" ? "block" : "none";
-    keyRow.style.display = mode === "keyed" ? "block" : "none";
-    algoStep.style.opacity = mode === "plaintext" ? "0.45" : "1";
+    saltRow.style.display = mode === "salted" ? "flex" : "none";
+    keyRow.style.display = mode === "keyed" ? "flex" : "none";
+    keyedNote.classList.toggle("show", mode === "keyed");
     algoSelect.disabled = mode === "plaintext";
     keyspaceSelect.disabled = mode === "plaintext";
-    platformSelect.disabled = mode === "plaintext";
-
-    var platKey = platformSelect.value;
-    var plat = PLATFORMS[platKey];
-    var tier = plat.tier;
-    platformBadgeRow.innerHTML =
-      '<span class="badge ' + tier + '">' + TIER_LABEL[tier] + "</span>";
 
     updatePreview();
 
+    resultsBody.innerHTML = "";
+
     if (mode === "plaintext") {
-      outKeyspace.textContent = "n/a";
-      outRate.textContent = "n/a";
-      outAvg.textContent = "instant";
-      outMax.textContent = "instant";
-      outSentence.innerHTML =
-        "There's no hash to brute-force — the PAN is exposed the moment the data is read. " +
-        "<strong>0 seconds.</strong>";
+      tableCaption.textContent = "Plaintext — nothing to crack, hardware irrelevant.";
       return;
     }
 
-    var ks = KEYSPACE[keyspaceSelect.value];
-    var keyspace = Math.pow(10, ks.freeDigits);
+    var freeDigits = KEYSPACE[keyspaceSelect.value];
+    var keyspace = Math.pow(10, freeDigits);
     var algo = algoSelect.value;
-    var baseRate = plat.rate * ALGO_MULT[algo];
-    var rate = mode === "keyed" ? baseRate * KEYED_FACTOR : baseRate;
 
-    var avgSeconds = (keyspace / 2) / rate;
-    var maxSeconds = keyspace / rate;
+    tableCaption.textContent =
+      algo.toUpperCase() + ", " + currentMode() + " mode, " + fmtKeyspace(keyspace) + " candidates";
 
-    outKeyspace.textContent = fmtKeyspace(keyspace) + " candidates";
-    outRate.textContent = fmtRate(rate);
-    outAvg.textContent = fmtDuration(avgSeconds);
-    outMax.textContent = fmtDuration(maxSeconds);
+    var checked = hwGrid.querySelectorAll('input[type="checkbox"]:checked');
+    Array.prototype.forEach.call(checked, function (cb) {
+      var p = PLATFORMS.filter(function (x) { return x.id === cb.getAttribute("data-id"); })[0];
+      var baseRate = p.rate * ALGO_MULT[algo];
+      var rate = mode === "keyed" ? baseRate * KEYED_FACTOR : baseRate;
+      var avg = (keyspace / 2) / rate;
+      var max = keyspace / rate;
 
-    var modeNote = "";
-    if (mode === "keyed") {
-      modeNote =
-        ' <span class="warn">This assumes the secret key has also been compromised — ' +
-        "if it genuinely hasn't, the PAN cannot be brute-forced this way at all.</span>";
-    } else if (mode === "salted") {
-      modeNote =
-        " The public salt doesn't slow this particular guess-by-guess attempt — " +
-        "it mainly stops precomputed attacks across many hashes at once.";
+      var tr = document.createElement("tr");
+      tr.innerHTML =
+        "<td>" + p.name + "</td>" +
+        '<td><span class="badge ' + p.tier + '">' + TIER_LABEL[p.tier] + "</span></td>" +
+        "<td>" + fmtRate(rate) + "</td>" +
+        "<td>" + fmtKeyspace(keyspace) + "</td>" +
+        '<td class="avg">' + fmtDuration(avg) + "</td>" +
+        "<td>" + fmtDuration(max) + "</td>";
+      resultsBody.appendChild(tr);
+    });
+
+    if (!checked.length) {
+      var tr = document.createElement("tr");
+      tr.innerHTML = '<td colspan="6" style="color:var(--muted);">No hardware selected.</td>';
+      resultsBody.appendChild(tr);
     }
-
-    var tierNote = "";
-    if (tier === "estimated") tierNote = " (this hardware figure is an estimate, not a published benchmark)";
-    if (tier === "speculative") tierNote = " (this hardware figure is a speculative extrapolation — no public benchmark exists for this system yet)";
-
-    outSentence.innerHTML =
-      "At <strong>" + fmtRate(rate) + "</strong> on " + plat.name + tierNote +
-      ", searching " + fmtKeyspace(keyspace) + " candidates (" + ks.label.toLowerCase() +
-      ") takes on average <strong>" + fmtDuration(avgSeconds) + "</strong>, " +
-      "or up to " + fmtDuration(maxSeconds) + " in the worst case." + modeNote;
   }
 
   panInput.addEventListener("input", render);
@@ -720,15 +458,17 @@
   keyInput.addEventListener("input", render);
   algoSelect.addEventListener("change", render);
   keyspaceSelect.addEventListener("change", render);
-  platformSelect.addEventListener("change", render);
-  Array.prototype.forEach.call(modeGrid.querySelectorAll('input[name="mode"]'), function (radio) {
-    radio.addEventListener("change", render);
+  Array.prototype.forEach.call(modeGrid.querySelectorAll('input[name="mode"]'), function (r) {
+    r.addEventListener("change", render);
   });
-  Array.prototype.forEach.call(modeGrid.querySelectorAll(".radio-card"), function (card) {
-    card.addEventListener("click", function () {
-      card.querySelector('input[name="mode"]').checked = true;
-      render();
-    });
+  hwGrid.addEventListener("change", render);
+  selectAll.addEventListener("click", function () {
+    Array.prototype.forEach.call(hwGrid.querySelectorAll('input[type="checkbox"]'), function (c) { c.checked = true; });
+    render();
+  });
+  selectNone.addEventListener("click", function () {
+    Array.prototype.forEach.call(hwGrid.querySelectorAll('input[type="checkbox"]'), function (c) { c.checked = false; });
+    render();
   });
 
   render();
