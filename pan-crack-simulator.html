@@ -302,19 +302,14 @@
     <summary>Methodology &amp; sources</summary>
     <ul>
       <li>Luhn digit is a checksum of the other 15, cutting brute-force keyspace 10×. Keyspace size is shown in the table caption above.</li>
-      <li>Measured hash rates: hashcat SHA2-256 / HMAC-SHA256 benchmarks for:
-        <ul>
-          <li>RTX 4090: <a href="https://gist.github.com/Chick3nman/32e662a5bb63bc4f51b847bb422222fd">https://gist.github.com/Chick3nman/32e662a5bb63bc4f51b847bb422222fd</a>,</li>
-          <li>RTX 5090: <a href="https://gist.github.com/Chick3nman/09bac0775e6393468c2925c1e1363d5c">https://gist.github.com/Chick3nman/09bac0775e6393468c2925c1e1363d5c</a>,</li>
-          <li>AWS p5.48xlarge (8×H100): <a href="https://github.com/javydekoning/aws-hashcat/blob/master/p5.48xlarge.v6.2.6.cuda.txt">https://github.com/javydekoning/aws-hashcat/blob/master/p5.48xlarge.v6.2.6.cuda.txt</a>.</li>
-        </ul>
+      <li>Measured hash rates: hashcat SHA2-256 / HMAC-SHA256 benchmarks for RTX 4090, RTX 5090, AWS p5.48xlarge (8×H100).</li>
       <li>Estimated hash rates: home PC, dev workstation, AWS B200 — order-of-magnitude, not benchmarked.</li>
       <li>Speculative hash rate: AWS P7-VeraRubin UltraServer (72× Rubin, GA Dec 2026) — no public hash-cracking benchmark exists; AWS's FP4/AI compute multipliers don't map directly to integer SHA throughput.</li>
       <li>Electricity costs (home PC, dev workstation, RTX 4090/5090 rows): system power draw estimates (150W / 350W / 600W / 750W under full load) × the electricity price field — not measured, and excludes cooling overhead.</li>
       <li>Cloud costs: AWS on-demand list prices — p5.48xlarge $55.04/hr (us-east-1), p6-b200.48xlarge $113.93/hr (us-east-1), both Dec 2026. P7-VeraRubin UltraServer ~$2,083/hr is a reported reservation rate (Northern Virginia), not an official published list price — flag accordingly. Regional/commitment pricing varies; excludes storage and data transfer.</li>
       <li>Custom hardware: single-node rate is a SHA-256 baseline, scaled by node count, the algorithm multiplier, and the keyed-hash penalty — same model as the presets. Cost is cost-per-node × nodes.</li>
       <li>Keyed-hash penalty (~5.1×) derived from RTX 5090 unkeyed:keyed HMAC-SHA256 ratio.</li>
-      <li>Key compromised = No: the table switches to brute-forcing the secret key itself (2^bits candidates), ignoring the PAN and the attacker-knowledge setting. Durations beyond the age of the universe (13.8 Gyr) are shown as a multiple of it.</li>
+      <li>Key compromised = No: the table switches to brute-forcing the secret key itself (2^bits candidates), ignoring the PAN and the attacker-knowledge setting. Durations at or past 10^15 years are shown as a digit count (e.g. "a 58-digit number of years") since the exponent alone is hard to grasp at that scale.</li>
       <li>Salted hash: public salt doesn't slow a single targeted guess — it mainly defeats precomputed/rainbow-table attacks.</li>
     </ul>
   </details>
@@ -341,7 +336,6 @@
 
   var ALGO_MULT = { md5: 6.5, sha1: 2.6, sha256: 1.0, sha384: 0.33, sha512: 0.33 };
   var KEYED_FACTOR = 0.195;
-  var AGE_UNIVERSE_YEARS = 13.8e9;
 
   var KEYSPACE = { full: 16, luhn: 15, bin: 10, bin_luhn: 9 };
   var SUBTLE_ALGO = { sha1: "SHA-1", sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" };
@@ -423,9 +417,9 @@
     var years = s / 31557600;
     if (s < 31557600) return (s / 86400).toFixed(1) + " d";
     if (years < 1e6) return Math.round(years).toLocaleString() + " yr";
-    if (years < AGE_UNIVERSE_YEARS) return sciHuman(years) + " yr";
-    var multiple = years / AGE_UNIVERSE_YEARS;
-    return "~" + sciHuman(multiple) + " × age of the universe";
+    if (years < 1e15) return sciHuman(years) + " yr";
+    var digits = Math.floor(Math.log10(years)) + 1;
+    return "~a " + digits + "-digit number of years";
   }
 
   function fmtRate(hps) {
