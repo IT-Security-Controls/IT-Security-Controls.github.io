@@ -302,7 +302,12 @@
     <summary>Methodology &amp; sources</summary>
     <ul>
       <li>Luhn digit is a checksum of the other 15, cutting brute-force keyspace 10×. Keyspace size is shown in the table caption above.</li>
-      <li>Measured hash rates: hashcat SHA2-256 / HMAC-SHA256 benchmarks for RTX 4090, RTX 5090, AWS p5.48xlarge (8×H100).</li>
+      <li>Measured hash rates: hashcat SHA2-256 / HMAC-SHA256 benchmarks for:
+        <ul>
+          <li>RTX 4090: <a href="https://gist.github.com/Chick3nman/32e662a5bb63bc4f51b847bb422222fd">https://gist.github.com/Chick3nman/32e662a5bb63bc4f51b847bb422222fd"</a>,</li>
+          <li>RTX 5090: <a href="https://gist.github.com/Chick3nman/09bac0775e6393468c2925c1e1363d5c">https://gist.github.com/Chick3nman/09bac0775e6393468c2925c1e1363d5c</a>,</li>
+          <li>AWS p5.48xlarge (8×H100): <a href="https://github.com/javydekoning/aws-hashcat/blob/master/p5.48xlarge.v6.2.6.cuda.txt">https://github.com/javydekoning/aws-hashcat/blob/master/p5.48xlarge.v6.2.6.cuda.txt</a>.</li>
+        </ul>
       <li>Estimated hash rates: home PC, dev workstation, AWS B200 — order-of-magnitude, not benchmarked.</li>
       <li>Speculative hash rate: AWS P7-VeraRubin UltraServer (72× Rubin, GA Dec 2026) — no public hash-cracking benchmark exists; AWS's FP4/AI compute multipliers don't map directly to integer SHA throughput.</li>
       <li>Electricity costs (home PC, dev workstation, RTX 4090/5090 rows): system power draw estimates (150W / 350W / 600W / 750W under full load) × the electricity price field — not measured, and excludes cooling overhead.</li>
